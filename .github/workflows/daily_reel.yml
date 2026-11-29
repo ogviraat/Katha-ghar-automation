@@ -81,7 +81,7 @@ jobs:
         if: hashFiles('assets/my_voice.*') != ''
         run: |
           pip install --no-cache-dir torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
-          pip install --no-cache-dir coqui-tts six soundfile
+          pip install --no-cache-dir coqui-tts "transformers==4.46.3" six soundfile
 
       - name: Cache XTTS-v2 model weights
         if: hashFiles('assets/my_voice.*') != ''
