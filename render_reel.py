@@ -16,7 +16,21 @@ ROOT = Path(__file__).resolve().parent
 FONT_DIR = ROOT / "node_modules" / "@fontsource" / "eczar" / "files"
 FONT_400 = FONT_DIR / "eczar-devanagari-400-normal.woff2"
 FONT_700 = FONT_DIR / "eczar-devanagari-700-normal.woff2"
-BGM_PATH = ROOT / "assets" / "bgm.mp3"
+BGM_DIR = ROOT / "assets"
+
+
+def _resolve_bgm(slot: str) -> Path | None:
+    """Return mood-specific BGM file if present, else default bgm.mp3/wav."""
+    candidates = [
+        BGM_DIR / f"bgm_{slot}.mp3",
+        BGM_DIR / f"bgm_{slot}.wav",
+        BGM_DIR / "bgm.mp3",
+        BGM_DIR / "bgm.wav",
+    ]
+    for path in candidates:
+        if path.exists():
+            return path
+    return None
 
 
 def _find_fonts() -> tuple[str, str]:
@@ -257,7 +271,9 @@ def _launch_chromium(pw):
     return pw.chromium.launch(headless=True, args=args)
 
 
-def render_item(item: dict[str, Any], out_dir: Path, output_mp4: Path) -> dict[str, Any]:
+def render_item(
+    item: dict[str, Any], out_dir: Path, output_mp4: Path, slot: str = "afternoon"
+) -> dict[str, Any]:
     """Render card PNGs, self-check text/overflow, assemble MP4, and validate with ffprobe."""
     from playwright.sync_api import sync_playwright
 
@@ -332,7 +348,7 @@ def render_item(item: dict[str, Any], out_dir: Path, output_mp4: Path) -> dict[s
 
     # Assemble MP4 with ffmpeg xfade (0.5s fade between cards)
     durations = [s["duration"] for s in specs]
-    _assemble_video(png_paths, durations, output_mp4)
+    _assemble_video(png_paths, durations, output_mp4, slot=slot)
 
     # ffprobe verification
     probe = _ffprobe_check(output_mp4)
@@ -354,7 +370,9 @@ def _build_contact_sheet(pngs: list[Path], out_png: Path) -> None:
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def _assemble_video(pngs: list[Path], durations: list[float], out_mp4: Path) -> None:
+def _assemble_video(
+    pngs: list[Path], durations: list[float], out_mp4: Path, slot: str = "afternoon"
+) -> None:
     fade = 0.5
     n = len(pngs)
     total_dur = sum(durations) - fade * max(0, n - 1)
@@ -362,12 +380,13 @@ def _assemble_video(pngs: list[Path], durations: list[float], out_mp4: Path) -> 
         # Scale content card durations slightly to stay inside 25-45s target window
         pass
 
+    bgm_file = _resolve_bgm(slot)
     cmd = ["ffmpeg", "-y"]
     for p, dur in zip(pngs, durations):
         cmd += ["-loop", "1", "-t", f"{dur:.2f}", "-i", str(p)]
 
-    if BGM_PATH.exists():
-        cmd += ["-stream_loop", "-1", "-i", str(BGM_PATH)]
+    if bgm_file:
+        cmd += ["-stream_loop", "-1", "-i", str(bgm_file)]
     else:
         cmd += ["-f", "lavfi", "-i", f"anullsrc=channel_layout=stereo:sample_rate=44100:duration={total_dur:.2f}"]
 
@@ -387,7 +406,14 @@ def _assemble_video(pngs: list[Path], durations: list[float], out_mp4: Path) -> 
         v_map = f"[x{n - 1}]"
 
     audio_idx = n
-    fc_parts.append(f"[{audio_idx}:a]atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS[aout]")
+    if bgm_file:
+        fade_out_start = max(0.0, total_dur - 2.2)
+        fc_parts.append(
+            f"[{audio_idx}:a]atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS,"
+            f"afade=t=in:st=0:d=1.2,afade=t=out:st={fade_out_start:.2f}:d=2.2,volume=0.75[aout]"
+        )
+    else:
+        fc_parts.append(f"[{audio_idx}:a]atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS[aout]")
 
     cmd += [
         "-filter_complex",
