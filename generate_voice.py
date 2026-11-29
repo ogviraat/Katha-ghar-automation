@@ -73,8 +73,9 @@ def generate_voiceover(item: dict[str, Any], work_dir: Path) -> Path | None:
     ref_wav = _ensure_wav(sample, work_dir / "ref_voice.wav")
     out_wav = work_dir / f"{item_id}_voice.wav"
 
-    # Non-interactive Coqui CPML license agreement for automated cloud runs
+    # Non-interactive Coqui CPML license agreement + PyTorch 2.6+ checkpoint compat
     os.environ["COQUI_TOS_AGREED"] = "1"
+    os.environ["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
     from TTS.api import TTS  # imported lazily so music-only mode needs no heavy import
 
     tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2", gpu=False)
