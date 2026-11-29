@@ -1,0 +1,9 @@
+{
+  "name": "katha-ghar-automation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Automated Design D Hindi Reel generator and multi-platform publisher for Katha Ghar",
+  "dependencies": {
+    "@fontsource/eczar": "^5.1.0"
+  }
+}
