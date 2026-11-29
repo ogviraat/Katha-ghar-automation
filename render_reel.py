@@ -274,7 +274,7 @@ def render_item(item: dict[str, Any], out_dir: Path, output_mp4: Path) -> dict[s
             html_file = out_dir / f"card_{i:02d}.html"
             png_file = out_dir / f"card_{i:02d}.png"
             html_file.write_text(_wrap_html(css, spec["html"]), encoding="utf-8")
-            page.goto(html_file.as_uri(), waitUntil="load")
+            page.goto(html_file.as_uri(), wait_until="load")
             page.evaluate("() => document.fonts.ready")
 
             # Fit title font if title overflows horizontally/vertically
