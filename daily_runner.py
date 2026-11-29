@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from generate_voice import generate_voiceover
 from render_reel import render_item
 
 ROOT = Path(__file__).resolve().parent
@@ -194,7 +195,8 @@ def main() -> None:
         mp4_name = f"{date_str}_{slot}_{slug}_kathaaghar.mp4"
         mp4_path = REELS_DIR / mp4_name
         work_dir = REELS_DIR / f".work_{date_str}_{slot}_{slug}"
-        render_info = render_item(item, work_dir, mp4_path, slot=slot)
+        voice_path = generate_voiceover(item, work_dir)
+        render_info = render_item(item, work_dir, mp4_path, slot=slot, voice_path=voice_path)
         captions = build_captions(item)
         meta = {
             "rendered": True,
