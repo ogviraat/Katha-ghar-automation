@@ -2,16 +2,24 @@ name: Katha Ghar Daily Reel
 
 on:
   schedule:
-    # 20:47 IST (UTC+5:30) = 15:17 UTC
+    # Slot 1: MORNING   → 6:00 AM IST = 00:30 UTC
+    - cron: '30 0 * * *'
+    # Slot 2: AFTERNOON → 12:00 PM IST = 06:30 UTC
+    - cron: '30 6 * * *'
+    # Slot 3: EVENING   → 8:47 PM IST = 15:17 UTC
     - cron: '17 15 * * *'
   workflow_dispatch:
     inputs:
+      slot:
+        description: 'Which slot to run: morning | afternoon | evening'
+        required: false
+        default: 'evening'
       force:
-        description: 'Run even if already posted today (IST)? (true/false)'
+        description: 'Run even if already posted today (true/false)'
         required: false
         default: 'false'
       dry_run:
-        description: 'Render and send dry_run webhook without posting live? (true/false)'
+        description: 'Dry run only – no live post (true/false)'
         required: false
         default: 'false'
 
@@ -27,6 +35,25 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Determine slot from cron schedule or dispatch input
+        id: slot_detect
+        run: |
+          # On schedule: github.event.schedule is the cron string that triggered
+          # On workflow_dispatch: use the input
+          CRON="${{ github.event.schedule }}"
+          INPUT_SLOT="${{ github.event.inputs.slot }}"
+          if [ -n "$INPUT_SLOT" ]; then
+            SLOT="$INPUT_SLOT"
+          elif [ "$CRON" = "30 0 * * *" ]; then
+            SLOT="morning"
+          elif [ "$CRON" = "30 6 * * *" ]; then
+            SLOT="afternoon"
+          else
+            SLOT="evening"
+          fi
+          echo "slot=$SLOT" >> "$GITHUB_OUTPUT"
+          echo "Running slot: $SLOT"
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -35,9 +62,9 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: Install system ffmpeg and fonts dependencies
+      - name: Install system ffmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
@@ -50,14 +77,19 @@ jobs:
           pip install -r requirements.txt
           python -m playwright install chromium --with-deps
 
+      - name: Generate ambient background music tracks
+        run: python generate_bgm.py
+
       - name: Render today's reel
         id: render
+        env:
+          SLOT: ${{ steps.slot_detect.outputs.slot }}
         run: |
           FORCE_FLAG=""
           if [ "${{ github.event.inputs.force }}" = "true" ]; then
             FORCE_FLAG="--force"
           fi
-          python daily_runner.py --render-only $FORCE_FLAG > render_meta.json
+          python daily_runner.py --render-only --slot "$SLOT" $FORCE_FLAG > render_meta.json
           cat render_meta.json
           SHOULD_POST=$(python -c "import json; d=json.load(open('render_meta.json')); print('true' if d.get('rendered') else 'false')")
           echo "should_post=$SHOULD_POST" >> "$GITHUB_OUTPUT"
@@ -88,12 +120,13 @@ jobs:
         if: steps.render.outputs.should_post == 'true'
         env:
           ZAPIER_WEBHOOK_URL: ${{ secrets.ZAPIER_WEBHOOK_URL }}
+          SLOT: ${{ steps.slot_detect.outputs.slot }}
         run: |
           DRY_FLAG=""
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
             DRY_FLAG="--dry-run"
           fi
-          python daily_runner.py --publish --meta render_meta.json --video-url "${{ steps.release.outputs.video_url }}" $DRY_FLAG
+          python daily_runner.py --publish --slot "$SLOT" --meta render_meta.json --video-url "${{ steps.release.outputs.video_url }}" $DRY_FLAG
 
       - name: Upload contact sheet artifact for verification
         if: steps.render.outputs.should_post == 'true'
