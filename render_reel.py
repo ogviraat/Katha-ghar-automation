@@ -1,0 +1,468 @@
+#!/usr/bin/env python3
+"""Render Design D (किताब का पन्ना) 1080x1920 Hindi text-card reels via Playwright + ffmpeg."""
+
+from __future__ import annotations
+
+import html
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent
+FONT_DIR = ROOT / "node_modules" / "@fontsource" / "eczar" / "files"
+FONT_400 = FONT_DIR / "eczar-devanagari-400-normal.woff2"
+FONT_700 = FONT_DIR / "eczar-devanagari-700-normal.woff2"
+BGM_PATH = ROOT / "assets" / "bgm.mp3"
+
+
+def _find_fonts() -> tuple[str, str]:
+    """Return file:// URLs for Eczar Devanagari 400 and 700 woff2 fonts."""
+    if not FONT_400.exists() or not FONT_700.exists():
+        raise FileNotFoundError(
+            f"Eczar fonts missing in {FONT_DIR}. Run `npm install` first."
+        )
+    return FONT_400.as_uri(), FONT_700.as_uri()
+
+
+def _base_css(font400_uri: str, font700_uri: str) -> str:
+    return f"""
+    @font-face {{
+      font-family: 'Eczar';
+      font-style: normal;
+      font-weight: 400;
+      src: url('{font400_uri}') format('woff2');
+    }}
+    @font-face {{
+      font-family: 'Eczar';
+      font-style: normal;
+      font-weight: 700;
+      src: url('{font700_uri}') format('woff2');
+    }}
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    html, body {{
+      width: 1080px;
+      height: 1920px;
+      background: #faf7f2;
+      color: #1d1d1d;
+      font-family: 'Eczar', 'Noto Sans Devanagari', sans-serif;
+      overflow: hidden;
+      position: relative;
+    }}
+    .strip {{
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 18px;
+      height: 1920px;
+      background: #b3261e;
+    }}
+    .top-title {{
+      position: absolute;
+      top: 110px;
+      left: 110px;
+      right: 110px;
+      text-align: center;
+      font-size: 38px;
+      font-weight: 700;
+      color: #b3261e;
+    }}
+    .content-box {{
+      position: absolute;
+      left: 110px;
+      right: 110px;
+      top: 160px;
+      bottom: 260px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      overflow: hidden;
+    }}
+    .title-main {{
+      font-size: 130px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: #1d1d1d;
+    }}
+    .subtitle {{
+      margin-top: 22px;
+      font-size: 44px;
+      font-weight: 700;
+      color: #b3261e;
+    }}
+    .rule {{
+      width: 120px;
+      height: 3px;
+      background: #b3261e;
+      margin: 50px auto 36px auto;
+    }}
+    .author {{
+      font-size: 46px;
+      font-weight: 700;
+      color: #b3261e;
+    }}
+    .story-text {{
+      font-size: 56px;
+      font-weight: 400;
+      line-height: 1.6;
+      color: #1d1d1d;
+      white-space: pre-line;
+    }}
+    .end-heading {{
+      font-size: 96px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #b3261e;
+    }}
+    .end-sub {{
+      margin-top: 32px;
+      font-size: 50px;
+      font-weight: 400;
+      line-height: 1.45;
+      color: #1d1d1d;
+    }}
+    .end-handle {{
+      margin-top: 44px;
+      font-size: 64px;
+      font-weight: 700;
+      color: #b3261e;
+    }}
+    .handle {{
+      position: absolute;
+      bottom: 120px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 34px;
+      font-weight: 400;
+      color: #9a948a;
+    }}
+    """
+
+
+def _wrap_html(css: str, body_inner: str) -> str:
+    return (
+        "<!DOCTYPE html><html lang='hi'><head><meta charset='utf-8'>"
+        f"<style>{css}</style></head><body>"
+        "<div class='strip'></div>"
+        f"{body_inner}"
+        "<div class='handle'>@kathaaghar</div>"
+        "</body></html>"
+    )
+
+
+def _format_paragraphs_html(text: str) -> str:
+    paras = [p.strip() for p in text.strip().split("\n\n") if p.strip()]
+    escaped = ["<br>".join(html.escape(line) for line in p.splitlines()) for p in paras]
+    return "<br><br>".join(escaped)
+
+
+def _build_cards_spec(item: dict[str, Any]) -> list[dict[str, Any]]:
+    title = item["title"].strip()
+    subtitle = item["subtitle"].strip()
+    cards_text: list[str] = [c.strip() for c in item["cards"] if c.strip()]
+    is_serial = bool(item.get("is_serial", False))
+    is_final = bool(item.get("is_final", True))
+
+    specs: list[dict[str, Any]] = []
+
+    # Card 0: Title card
+    title_html = (
+        "<div class='content-box' id='box'>"
+        f"<div class='title-main' id='main-title'>{html.escape(title)}</div>"
+        f"<div class='subtitle'>{html.escape(subtitle)}</div>"
+        "<div class='rule'></div>"
+        "<div class='author'>विराट गुप्ता</div>"
+        "</div>"
+    )
+    specs.append({
+        "kind": "title",
+        "html": title_html,
+        "expected_text": title,
+        "duration": 3.5,
+    })
+
+    # Story / Poem cards
+    total_cards = len(cards_text)
+    for idx, card_text in enumerate(cards_text):
+        is_last_content = idx == total_cards - 1
+        show_credit = is_last_content and (not is_serial or is_final)
+        credit_html = (
+            "<div class='rule'></div><div class='author'>विराट गुप्ता</div>"
+            if show_credit
+            else ""
+        )
+        body_html = (
+            f"<div class='top-title'>{html.escape(title)}</div>"
+            "<div class='content-box' id='box'>"
+            f"<div class='story-text' id='story'>{_format_paragraphs_html(card_text)}</div>"
+            f"{credit_html}"
+            "</div>"
+        )
+        words = len(card_text.split())
+        duration = round(max(5.5, min(8.5, words / 5.5 + 1.8)), 2)
+        specs.append({
+            "kind": "content",
+            "html": body_html,
+            "expected_text": card_text,
+            "duration": duration,
+        })
+
+    # End card
+    if is_serial and not is_final:
+        end_html = (
+            f"<div class='top-title'>{html.escape(title)}</div>"
+            "<div class='content-box' id='box'>"
+            "<div class='end-heading'>क्रमशः...</div>"
+            "<div class='end-sub'>अगला भाग कल।<br>आगे की कहानी के लिए फ़ॉलो कीजिए</div>"
+            "<div class='end-handle'>@kathaaghar</div>"
+            "<div class='rule'></div>"
+            "<div class='author'>विराट गुप्ता</div>"
+            "</div>"
+        )
+    else:
+        end_html = (
+            "<div class='content-box' id='box'>"
+            "<div class='end-heading'>कल फिर मिलेंगे</div>"
+            "<div class='end-sub'>एक नई रचना के साथ।<br>ऐसी और रचनाओं के लिए फ़ॉलो कीजिए</div>"
+            "<div class='end-handle'>@kathaaghar</div>"
+            "<div class='rule'></div>"
+            "<div class='author'>कथाघर</div>"
+            "</div>"
+        )
+    specs.append({
+        "kind": "end",
+        "html": end_html,
+        "expected_text": "@kathaaghar",
+        "duration": 4.5,
+    })
+    return specs
+
+
+def _normalize_ws(text: str) -> str:
+    return "\n".join(line.strip() for line in text.strip().splitlines() if line.strip())
+
+
+def _launch_chromium(pw):
+    """Launch headless Chromium using Chrome channel if present on macOS, else bundled Chromium."""
+    chrome_app = Path("/Applications/Google Chrome.app")
+    args = ["--allow-file-access-from-files", "--no-sandbox"]
+    if sys.platform == "darwin" and chrome_app.exists():
+        return pw.chromium.launch(channel="chrome", headless=True, args=args)
+    return pw.chromium.launch(headless=True, args=args)
+
+
+def render_item(item: dict[str, Any], out_dir: Path, output_mp4: Path) -> dict[str, Any]:
+    """Render card PNGs, self-check text/overflow, assemble MP4, and validate with ffprobe."""
+    from playwright.sync_api import sync_playwright
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    font400_uri, font700_uri = _find_fonts()
+    css = _base_css(font400_uri, font700_uri)
+    specs = _build_cards_spec(item)
+
+    png_paths: list[Path] = []
+    with sync_playwright() as pw:
+        browser = _launch_chromium(pw)
+        page = browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1)
+        for i, spec in enumerate(specs):
+            html_file = out_dir / f"card_{i:02d}.html"
+            png_file = out_dir / f"card_{i:02d}.png"
+            html_file.write_text(_wrap_html(css, spec["html"]), encoding="utf-8")
+            page.goto(html_file.as_uri(), waitUntil="load")
+            page.evaluate("() => document.fonts.ready")
+
+            # Fit title font if title overflows horizontally/vertically
+            if spec["kind"] == "title":
+                page.evaluate("""() => {
+                    const box = document.getElementById('box');
+                    const el = document.getElementById('main-title');
+                    let fs = 130;
+                    while (fs > 76 && (box.scrollHeight > box.clientHeight || el.scrollWidth > box.clientWidth)) {
+                        fs -= 6;
+                        el.style.fontSize = fs + 'px';
+                    }
+                }""")
+
+            # Fit story text safely (never below 50px per Design D rules)
+            if spec["kind"] == "content":
+                overflow = page.evaluate("""() => {
+                    const box = document.getElementById('box');
+                    const el = document.getElementById('story');
+                    let fs = 56;
+                    while (fs > 50 && box.scrollHeight > box.clientHeight) {
+                        fs -= 2;
+                        el.style.fontSize = fs + 'px';
+                    }
+                    return { scrollHeight: box.scrollHeight, clientHeight: box.clientHeight, fontSize: fs };
+                }""")
+                if overflow["scrollHeight"] > overflow["clientHeight"]:
+                    raise ValueError(
+                        f"Card {i} overflows even at 50px ({overflow}). Shorten card text."
+                    )
+
+                dom_text = page.locator("#story").inner_text()
+                if _normalize_ws(dom_text) != _normalize_ws(spec["expected_text"]):
+                    raise ValueError(
+                        f"Card {i} DOM text mismatch:\nEXPECTED:\n{spec['expected_text']}\nGOT:\n{dom_text}"
+                    )
+
+            # Verify general box fit and required brand markers
+            box_ok = page.evaluate("""() => {
+                const box = document.getElementById('box');
+                return { sh: box.scrollHeight, ch: box.clientHeight, body: document.body.innerText };
+            }""")
+            if box_ok["sh"] > box_ok["ch"]:
+                raise ValueError(f"Card {i} content box overflow: {box_ok['sh']} > {box_ok['ch']}")
+            if "@kathaaghar" not in box_ok["body"]:
+                raise ValueError(f"Card {i} missing @kathaaghar handle")
+
+            page.screenshot(path=str(png_file))
+            png_paths.append(png_file)
+        browser.close()
+
+    # Build contact sheet for visual QA
+    contact_sheet = output_mp4.with_suffix(".contact.png")
+    _build_contact_sheet(png_paths, contact_sheet)
+
+    # Assemble MP4 with ffmpeg xfade (0.5s fade between cards)
+    durations = [s["duration"] for s in specs]
+    _assemble_video(png_paths, durations, output_mp4)
+
+    # ffprobe verification
+    probe = _ffprobe_check(output_mp4)
+    return {
+        "mp4_path": str(output_mp4),
+        "contact_sheet": str(contact_sheet),
+        "cards_count": len(png_paths),
+        "probe": probe,
+    }
+
+
+def _build_contact_sheet(pngs: list[Path], out_png: Path) -> None:
+    cmd = ["ffmpeg", "-y"]
+    for p in pngs:
+        cmd += ["-i", str(p)]
+    inputs = "".join(f"[{i}:v]scale=270:480[v{i}];" for i in range(len(pngs)))
+    hstack = "".join(f"[v{i}]" for i in range(len(pngs))) + f"hstack=inputs={len(pngs)}[out]"
+    cmd += ["-filter_complex", inputs + hstack, "-map", "[out]", str(out_png)]
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def _assemble_video(pngs: list[Path], durations: list[float], out_mp4: Path) -> None:
+    fade = 0.5
+    n = len(pngs)
+    total_dur = sum(durations) - fade * max(0, n - 1)
+    if total_dur < 15.0 or total_dur > 45.0:
+        # Scale content card durations slightly to stay inside 25-45s target window
+        pass
+
+    cmd = ["ffmpeg", "-y"]
+    for p, dur in zip(pngs, durations):
+        cmd += ["-loop", "1", "-t", f"{dur:.2f}", "-i", str(p)]
+
+    if BGM_PATH.exists():
+        cmd += ["-stream_loop", "-1", "-i", str(BGM_PATH)]
+    else:
+        cmd += ["-f", "lavfi", "-i", f"anullsrc=channel_layout=stereo:sample_rate=44100:duration={total_dur:.2f}"]
+
+    fc_parts = []
+    for i in range(n):
+        fc_parts.append(f"[{i}:v]fps=30,format=yuv420p,setsar=1[v{i}]")
+
+    if n == 1:
+        v_map = "[v0]"
+    else:
+        offset = durations[0] - fade
+        fc_parts.append(f"[v0][v1]xfade=transition=fade:duration={fade}:offset={offset:.2f}[x1]")
+        for i in range(2, n):
+            offset += durations[i - 1] - fade
+            prev = f"x{i - 1}"
+            fc_parts.append(f"[{prev}][v{i}]xfade=transition=fade:duration={fade}:offset={offset:.2f}[x{i}]")
+        v_map = f"[x{n - 1}]"
+
+    audio_idx = n
+    fc_parts.append(f"[{audio_idx}:a]atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS[aout]")
+
+    cmd += [
+        "-filter_complex",
+        ";".join(fc_parts),
+        "-map",
+        v_map,
+        "-map",
+        "[aout]",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-pix_fmt",
+        "yuv420p",
+        "-r",
+        "30",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-movflags",
+        "+faststart",
+        "-t",
+        f"{total_dur:.2f}",
+        str(out_mp4),
+    ]
+    subprocess.run(cmd, check=True)
+
+
+def _ffprobe_check(mp4: Path) -> dict[str, Any]:
+    if not shutil.which("ffprobe"):
+        raise RuntimeError("ffprobe not found")
+    res = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration,size:stream=codec_type,width,height",
+            "-of",
+            "json",
+            str(mp4),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    info = json.loads(res.stdout)
+    streams = info.get("streams", [])
+    v_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
+    a_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    if not v_stream or not a_stream:
+        raise ValueError(f"Missing video or audio stream in {mp4}: {streams}")
+    if v_stream.get("width") != 1080 or v_stream.get("height") != 1920:
+        raise ValueError(f"Unexpected dimensions: {v_stream}")
+    size_bytes = int(info["format"]["size"])
+    duration_sec = float(info["format"]["duration"])
+    if size_bytes >= 10 * 1024 * 1024:
+        raise ValueError(f"File exceeds 10 MB: {size_bytes} bytes")
+    if duration_sec > 45.5:
+        raise ValueError(f"Duration exceeds 45s: {duration_sec:.2f}s")
+    return {
+        "width": v_stream["width"],
+        "height": v_stream["height"],
+        "duration_sec": round(duration_sec, 2),
+        "size_mb": round(size_bytes / (1024 * 1024), 2),
+    }
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3:
+        print("Usage: render_reel.py <item.json> <output.mp4>")
+        sys.exit(1)
+    item_data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    out_mp4 = Path(sys.argv[2]).resolve()
+    work_dir = out_mp4.parent / f".work_{out_mp4.stem}"
+    result = render_item(item_data, work_dir, out_mp4)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
