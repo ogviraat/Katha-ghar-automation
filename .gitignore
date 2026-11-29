@@ -1,0 +1,8 @@
+node_modules/
+__pycache__/
+*.pyc
+reels/.work_*/
+reels/*.contact.png
+reels/*.mp4
+render_meta.json
+.DS_Store
