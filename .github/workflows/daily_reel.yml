@@ -1,0 +1,115 @@
+name: Katha Ghar Daily Reel
+
+on:
+  schedule:
+    # 20:47 IST (UTC+5:30) = 15:17 UTC
+    - cron: '17 15 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Run even if already posted today (IST)? (true/false)'
+        required: false
+        default: 'false'
+      dry_run:
+        description: 'Render and send dry_run webhook without posting live? (true/false)'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+
+jobs:
+  render-and-post:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install system ffmpeg and fonts dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Node font package (@fontsource/eczar)
+        run: npm install --no-audit --no-fund
+
+      - name: Install Python dependencies and Playwright Chromium
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install chromium --with-deps
+
+      - name: Render today's reel
+        id: render
+        run: |
+          FORCE_FLAG=""
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            FORCE_FLAG="--force"
+          fi
+          python daily_runner.py --render-only $FORCE_FLAG > render_meta.json
+          cat render_meta.json
+          SHOULD_POST=$(python -c "import json; d=json.load(open('render_meta.json')); print('true' if d.get('rendered') else 'false')")
+          echo "should_post=$SHOULD_POST" >> "$GITHUB_OUTPUT"
+          if [ "$SHOULD_POST" = "true" ]; then
+            MP4_PATH=$(python -c "import json; print(json.load(open('render_meta.json'))['mp4_path'])")
+            REL_TAG=$(python -c "import json; print(json.load(open('render_meta.json'))['release_tag'])")
+            ITEM_ID=$(python -c "import json; print(json.load(open('render_meta.json'))['item_id'])")
+            echo "mp4_path=$MP4_PATH" >> "$GITHUB_OUTPUT"
+            echo "release_tag=$REL_TAG" >> "$GITHUB_OUTPUT"
+            echo "item_id=$ITEM_ID" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload MP4 to GitHub Release for public CDN URL
+        if: steps.render.outputs.should_post == 'true'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.render.outputs.release_tag }}"
+          MP4="${{ steps.render.outputs.mp4_path }}"
+          BASENAME=$(basename "$MP4")
+          gh release create "$TAG" "$MP4" --title "Katha Ghar Reel $TAG" --notes "Automated reel upload for $TAG" || gh release upload "$TAG" "$MP4" --clobber
+          VIDEO_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${BASENAME}"
+          echo "video_url=$VIDEO_URL" >> "$GITHUB_OUTPUT"
+          echo "Public Video URL: $VIDEO_URL"
+
+      - name: Broadcast via Zapier Webhook and update logs
+        if: steps.render.outputs.should_post == 'true'
+        env:
+          ZAPIER_WEBHOOK_URL: ${{ secrets.ZAPIER_WEBHOOK_URL }}
+        run: |
+          DRY_FLAG=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            DRY_FLAG="--dry-run"
+          fi
+          python daily_runner.py --publish --meta render_meta.json --video-url "${{ steps.release.outputs.video_url }}" $DRY_FLAG
+
+      - name: Upload contact sheet artifact for verification
+        if: steps.render.outputs.should_post == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reel-preview-${{ steps.render.outputs.release_tag }}
+          path: |
+            reels/*.png
+            render_meta.json
+          retention-days: 14
+
+      - name: Commit updated queue and story log
+        if: steps.render.outputs.should_post == 'true' && github.event.inputs.dry_run != 'true'
+        run: |
+          git config user.name "katha-ghar-bot"
+          git config user.email "katha-ghar-bot@users.noreply.github.com"
+          git add data/content_queue.json logs/posted_log.md
+          git diff --staged --quiet || git commit -m "chore: log reel ${{ steps.render.outputs.item_id }} [skip ci]"
+          git push
