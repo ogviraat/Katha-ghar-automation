@@ -77,6 +77,18 @@ jobs:
           pip install -r requirements.txt
           python -m playwright install chromium --with-deps
 
+      - name: Install Coqui XTTS-v2 (only when voice sample exists)
+        if: hashFiles('assets/my_voice.*') != ''
+        run: |
+          pip install --no-cache-dir coqui-tts
+
+      - name: Cache XTTS-v2 model weights
+        if: hashFiles('assets/my_voice.*') != ''
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/tts
+          key: xtts-v2-model-v1
+
       - name: Generate ambient background music tracks
         run: python generate_bgm.py
 
