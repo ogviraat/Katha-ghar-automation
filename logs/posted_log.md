@@ -1,0 +1,19 @@
+# Katha Ghar — Daily Reel Log
+
+## Decisions
+- Author credit: `– विराट गुप्ता`
+- Card design: `D · किताब का पन्ना` (1080x1920, `#faf7f2` background, `#b3261e` 18px left strip, Eczar Devanagari 400/700)
+- Audio: Silent stereo AAC track by default (until a custom BGM file is placed at `assets/bgm.mp3`)
+- Target platforms (simultaneous):
+  - Instagram: `@kathaaghar`, `@og_viraatgupta`, `@viraatgupta1111`, `@aanganaaii`
+  - Facebook Pages: `Katha Ghar`, `ViraatGupta`, `Aangan`, `Kahani Suno`
+  - YouTube: `Katha Ghar` (`@kathaghar2`, Shorts)
+- Content roadmap:
+  1. Phase 1: Viraat Gupta's own poems, nazms, shers & kshanikas (from both IDs)
+  2. Phase 2: Multi-part original Hindi kahani in Viraat's style
+  3. Phase 3: Long-running serialized Hindi upanyaas (months-long daily reels)
+
+## Story log
+| Date (IST) | ID | Type | Title | Premise / Notes | IG (4) | FB (4) | YT |
+|---|---|---|---|---|---|---|---|
+| 2026-11-27 | manual_tiffin | laghukatha | टिफ़िन | माँ ने फिर दो रोटियाँ ज़्यादा बाँध दीं — दोपहर में टिफ़िन में एक पर्ची मिली। | @kathaaghar yes | Katha Ghar yes | Katha Ghar yes |
