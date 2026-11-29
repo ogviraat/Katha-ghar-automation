@@ -17,3 +17,4 @@
 | Date (IST) | ID | Type | Title | Premise / Notes | IG (4) | FB (4) | YT |
 |---|---|---|---|---|---|---|---|
 | 2026-11-27 | manual_tiffin | laghukatha | टिफ़िन | माँ ने फिर दो रोटियाँ ज़्यादा बाँध दीं — दोपहर में टिफ़िन में एक पर्ची मिली। | @kathaaghar yes | Katha Ghar yes | Katha Ghar yes |
+| 2026-11-29 | afternoon | p001_kasata | kshanika | कसाटा | आइसक्रीम पार्लर की वो छोटी सी याद, जो विवाद के बाद भी दिल में रह गई... | sent (Zapier) |
