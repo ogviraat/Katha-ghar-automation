@@ -81,7 +81,7 @@ jobs:
         if: hashFiles('assets/my_voice.*') != ''
         run: |
           pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install --no-cache-dir coqui-tts
+          pip install --no-cache-dir "coqui-tts[codec]"
 
       - name: Cache XTTS-v2 model weights
         if: hashFiles('assets/my_voice.*') != ''
@@ -140,6 +140,20 @@ jobs:
             DRY_FLAG="--dry-run"
           fi
           python daily_runner.py --publish --slot "$SLOT" --meta render_meta.json --video-url "${{ steps.release.outputs.video_url }}" $DRY_FLAG
+
+      - name: Post video to X (Twitter) if configured
+        if: steps.render.outputs.should_post == 'true'
+        env:
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}
+        run: |
+          DRY_FLAG=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            DRY_FLAG="--dry-run"
+          fi
+          python post_twitter.py --meta render_meta.json $DRY_FLAG
 
       - name: Upload contact sheet artifact for verification
         if: steps.render.outputs.should_post == 'true'
