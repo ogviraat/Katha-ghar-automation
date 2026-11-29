@@ -272,7 +272,11 @@ def _launch_chromium(pw):
 
 
 def render_item(
-    item: dict[str, Any], out_dir: Path, output_mp4: Path, slot: str = "afternoon"
+    item: dict[str, Any],
+    out_dir: Path,
+    output_mp4: Path,
+    slot: str = "afternoon",
+    voice_path: Path | None = None,
 ) -> dict[str, Any]:
     """Render card PNGs, self-check text/overflow, assemble MP4, and validate with ffprobe."""
     from playwright.sync_api import sync_playwright
@@ -348,7 +352,7 @@ def render_item(
 
     # Assemble MP4 with ffmpeg xfade (0.5s fade between cards)
     durations = [s["duration"] for s in specs]
-    _assemble_video(png_paths, durations, output_mp4, slot=slot)
+    _assemble_video(png_paths, durations, output_mp4, slot=slot, voice_path=voice_path)
 
     # ffprobe verification
     probe = _ffprobe_check(output_mp4)
@@ -371,7 +375,11 @@ def _build_contact_sheet(pngs: list[Path], out_png: Path) -> None:
 
 
 def _assemble_video(
-    pngs: list[Path], durations: list[float], out_mp4: Path, slot: str = "afternoon"
+    pngs: list[Path],
+    durations: list[float],
+    out_mp4: Path,
+    slot: str = "afternoon",
+    voice_path: Path | None = None,
 ) -> None:
     fade = 0.5
     n = len(pngs)
@@ -381,6 +389,7 @@ def _assemble_video(
         pass
 
     bgm_file = _resolve_bgm(slot)
+    has_voice = bool(voice_path and voice_path.exists())
     cmd = ["ffmpeg", "-y"]
     for p, dur in zip(pngs, durations):
         cmd += ["-loop", "1", "-t", f"{dur:.2f}", "-i", str(p)]
@@ -389,6 +398,9 @@ def _assemble_video(
         cmd += ["-stream_loop", "-1", "-i", str(bgm_file)]
     else:
         cmd += ["-f", "lavfi", "-i", f"anullsrc=channel_layout=stereo:sample_rate=44100:duration={total_dur:.2f}"]
+
+    if has_voice:
+        cmd += ["-i", str(voice_path)]
 
     fc_parts = []
     for i in range(n):
@@ -406,8 +418,24 @@ def _assemble_video(
         v_map = f"[x{n - 1}]"
 
     audio_idx = n
-    if bgm_file:
-        fade_out_start = max(0.0, total_dur - 2.2)
+    fade_out_start = max(0.0, total_dur - 2.2)
+    if has_voice:
+        voice_idx = n + 1
+        bgm_vol = "0.18" if bgm_file else "0.0"
+        fc_parts.append(
+            f"[{audio_idx}:a]atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS,"
+            f"afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.2f}:d=2.2,volume={bgm_vol}[bgm]"
+        )
+        # Warm studio voice chain: de-rumble + compression + poetic hall reverb + 0.6s intro delay
+        fc_parts.append(
+            f"[{voice_idx}:a]highpass=f=85,"
+            f"acompressor=threshold=-18dB:ratio=3:attack=10:release=120,"
+            f"aecho=0.8:0.88:45|90:0.22|0.12,"
+            f"adelay=600|600,apad=whole_dur={total_dur:.2f},"
+            f"atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS,volume=1.25[vox]"
+        )
+        fc_parts.append("[bgm][vox]amix=inputs=2:duration=first:normalize=0[aout]")
+    elif bgm_file:
         fc_parts.append(
             f"[{audio_idx}:a]atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS,"
             f"afade=t=in:st=0:d=1.2,afade=t=out:st={fade_out_start:.2f}:d=2.2,volume=0.75[aout]"
