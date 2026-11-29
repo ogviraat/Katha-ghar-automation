@@ -561,7 +561,9 @@
     "question_ig": "कभी किसी ऐसे इंसान से मिले हैं जो हमेशा मुस्कुराता हो? कमेंट में बताइए 📮",
     "question_fb": "डाकिए की पुरानी दुनिया और आज के WhatsApp में क्या खो गया?",
     "theme_tag": "#लघुकथा #गाँव",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-11-30",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-11-30-evening-dakiya_p1/2026-11-30_evening_dakiya_p1_kathaaghar.mp4"
   },
   {
     "id": "s001_dakiya_p2",
