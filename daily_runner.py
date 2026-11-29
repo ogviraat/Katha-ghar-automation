@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Daily orchestrator: picks next item from queue, renders Design D reel, and triggers Zapier broadcast."""
+"""Daily orchestrator: picks next item from queue by slot, renders Design D reel, and triggers Zapier broadcast.
+
+Slots:
+  morning   → 6:00 AM IST  → type: upanyaas_chapter
+  afternoon → 12:00 PM IST → type: kshanika | nazm | sher
+  evening   → 8:47 PM IST  → type: story_part | laghukatha
+"""
 
 from __future__ import annotations
 
@@ -21,23 +27,34 @@ LOG_PATH = ROOT / "logs" / "posted_log.md"
 REELS_DIR = ROOT / "reels"
 IST = timezone(timedelta(hours=5, minutes=30))
 
+# Slot → allowed content types
+SLOT_TYPES: dict[str, list[str]] = {
+    "morning":   ["upanyaas_chapter"],
+    "afternoon": ["kshanika", "nazm", "sher"],
+    "evening":   ["story_part", "laghukatha"],
+}
+
 
 def today_ist() -> str:
     return datetime.now(IST).strftime("%Y-%m-%d")
 
 
-def already_posted_today(date_str: str) -> bool:
+def already_posted_today_slot(date_str: str, slot: str) -> bool:
+    """Return True if we already posted this slot today."""
     if not LOG_PATH.exists():
         return False
+    marker = f"| {date_str} | {slot} |"
     for line in LOG_PATH.read_text(encoding="utf-8").splitlines():
-        if line.strip().startswith(f"| {date_str} |"):
+        if marker in line:
             return True
     return False
 
 
-def pick_next_item(queue: list[dict[str, Any]]) -> dict[str, Any] | None:
+def pick_next_item(queue: list[dict[str, Any]], slot: str) -> dict[str, Any] | None:
+    """Return first pending queue item whose type matches the given slot."""
+    allowed = SLOT_TYPES.get(slot, [])
     for item in queue:
-        if item.get("status", "pending") == "pending":
+        if item.get("status", "pending") == "pending" and item.get("type") in allowed:
             return item
     return None
 
@@ -133,11 +150,11 @@ def post_webhook(webhook_url: str, payload: dict[str, Any]) -> str:
         return resp.read().decode("utf-8", errors="replace")
 
 
-def append_log(date_str: str, item: dict[str, Any], status_note: str) -> None:
+def append_log(date_str: str, slot: str, item: dict[str, Any], status_note: str) -> None:
     premise = item["teaser"].replace("\n", " ").replace("|", "-")[:120]
     row = (
-        f"| {date_str} | {item['id']} | {item.get('type', 'reel')} | "
-        f"{item['title']} | {premise} | {status_note} | {status_note} | {status_note} |\n"
+        f"| {date_str} | {slot} | {item['id']} | {item.get('type', 'reel')} | "
+        f"{item['title']} | {premise} | {status_note} |\n"
     )
     with LOG_PATH.open("a", encoding="utf-8") as fh:
         fh.write(row)
@@ -151,32 +168,41 @@ def main() -> None:
     parser.add_argument("--video-url", type=str, default="")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--slot",
+        type=str,
+        default="evening",
+        choices=["morning", "afternoon", "evening"],
+        help="Which daily slot to run: morning (upanyaas), afternoon (nazm/kshanika), evening (laghukatha)",
+    )
     args = parser.parse_args()
 
     date_str = today_ist()
+    slot = args.slot
     queue = json.loads(QUEUE_PATH.read_text(encoding="utf-8"))
 
     if args.render_only:
-        if not args.force and already_posted_today(date_str):
-            print(json.dumps({"rendered": False, "reason": f"already_posted_{date_str}"}))
+        if not args.force and already_posted_today_slot(date_str, slot):
+            print(json.dumps({"rendered": False, "reason": f"already_posted_{date_str}_{slot}"}))
             return
-        item = pick_next_item(queue)
+        item = pick_next_item(queue, slot)
         if not item:
-            print(json.dumps({"rendered": False, "reason": "queue_empty"}))
+            print(json.dumps({"rendered": False, "reason": f"queue_empty_slot_{slot}"}))
             return
 
         slug = slugify_ascii(item.get("slug", item["id"]))
-        mp4_name = f"{date_str}_katha_{slug}_kathaaghar.mp4"
+        mp4_name = f"{date_str}_{slot}_{slug}_kathaaghar.mp4"
         mp4_path = REELS_DIR / mp4_name
-        work_dir = REELS_DIR / f".work_{date_str}_{slug}"
-        render_info = render_item(item, work_dir, mp4_path)
+        work_dir = REELS_DIR / f".work_{date_str}_{slot}_{slug}"
+        render_info = render_item(item, work_dir, mp4_path, slot=slot)
         captions = build_captions(item)
         meta = {
             "rendered": True,
             "date": date_str,
+            "slot": slot,
             "item_id": item["id"],
             "title": item["title"],
-            "release_tag": f"reel-{date_str}-{slug}",
+            "release_tag": f"reel-{date_str}-{slot}-{slug}",
             "mp4_path": str(mp4_path),
             "render_info": render_info,
             "captions": captions,
@@ -219,7 +245,7 @@ def main() -> None:
                 encoding="utf-8",
             )
             if matched:
-                append_log(meta["date"], matched, "sent (Zapier)")
+                append_log(meta["date"], meta.get("slot", "evening"), matched, "sent (Zapier)")
         return
 
     parser.print_help()
