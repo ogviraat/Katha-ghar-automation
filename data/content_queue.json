@@ -582,7 +582,9 @@
     "question_ig": "कभी कोई ऐसा चला गया जिसकी क़ीमत बाद में समझ आई? 📮",
     "question_fb": "कल भाग ३ — डाकिया बाबू का आख़िरी दिन। क्या लगता है आगे क्या होगा?",
     "theme_tag": "#लघुकथा #गाँव",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-11-30",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-11-30-evening-dakiya_p2/2026-11-30_evening_dakiya_p2_kathaaghar.mp4"
   },
   {
     "id": "s001_dakiya_p3",
