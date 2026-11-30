@@ -63,21 +63,25 @@ def main() -> None:
         print(json.dumps({"twitter_posted": False, "dry_run": True, "tweet": tweet_text}, ensure_ascii=False))
         return
 
-    import tweepy
+    try:
+        import tweepy
 
-    api_key, api_secret, access_token, access_secret = keys
-    auth = tweepy.OAuth1UserHandler(api_key, api_secret, access_token, access_secret)
-    api_v1 = tweepy.API(auth)
-    media = api_v1.media_upload(filename=mp4_path, media_category="tweet_video")
+        api_key, api_secret, access_token, access_secret = keys
+        auth = tweepy.OAuth1UserHandler(api_key, api_secret, access_token, access_secret)
+        api_v1 = tweepy.API(auth)
+        media = api_v1.media_upload(filename=mp4_path, media_category="tweet_video")
 
-    client = tweepy.Client(
-        consumer_key=api_key,
-        consumer_secret=api_secret,
-        access_token=access_token,
-        access_token_secret=access_secret,
-    )
-    resp = client.create_tweet(text=tweet_text, media_ids=[media.media_id])
-    print(json.dumps({"twitter_posted": True, "tweet_id": resp.data["id"]}, ensure_ascii=False))
+        client = tweepy.Client(
+            consumer_key=api_key,
+            consumer_secret=api_secret,
+            access_token=access_token,
+            access_token_secret=access_secret,
+        )
+        resp = client.create_tweet(text=tweet_text, media_ids=[media.media_id])
+        print(json.dumps({"twitter_posted": True, "tweet_id": resp.data["id"]}, ensure_ascii=False))
+    except Exception as exc:
+        # Never fail the main pipeline or block queue/log commits if X API credits are depleted
+        print(json.dumps({"twitter_posted": False, "error": str(exc)}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
