@@ -143,6 +143,7 @@ jobs:
 
       - name: Post video to X (Twitter) if configured
         if: steps.render.outputs.should_post == 'true'
+        continue-on-error: true
         env:
           X_API_KEY: ${{ secrets.X_API_KEY }}
           X_API_SECRET: ${{ secrets.X_API_SECRET }}
