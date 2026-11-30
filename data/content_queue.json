@@ -37,7 +37,9 @@
     "question_fb": "चाँद को देखकर आपके मन में पहला ख़याल क्या आता है?",
     "theme_tag": "#चाँद",
     "source": "Poems From another ID (shahnshahster)",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-01",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-01-afternoon-chand/2026-12-01_afternoon_chand_kathaaghar.mp4"
   },
   {
     "id": "p003_bhanwar",
