@@ -720,7 +720,9 @@
     "question_ig": "क्या आपका भी कोई ऐसा पुराना घर है जो सिर्फ़ एक पेड़ की वजह से पहचाना जाता हो? 🏡",
     "question_fb": "नीम वाला मकान — उपन्यास का पहला अध्याय। आगे क्या होगा? बताइए।",
     "theme_tag": "#उपन्यास #नीमवालामकान",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-01",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-01-morning-neem_ep1/2026-12-01_morning_neem_ep1_kathaaghar.mp4"
   },
   {
     "id": "n001_neem_makan_ep2",
