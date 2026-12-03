@@ -17,6 +17,7 @@ FONT_DIR = ROOT / "node_modules" / "@fontsource" / "eczar" / "files"
 FONT_400 = FONT_DIR / "eczar-devanagari-400-normal.woff2"
 FONT_700 = FONT_DIR / "eczar-devanagari-700-normal.woff2"
 BGM_DIR = ROOT / "assets"
+AVATAR_PATH = ROOT / "assets" / "avatar.jpg"
 
 
 def _resolve_bgm(slot: str) -> Path | None:
@@ -60,36 +61,35 @@ def _base_css(font400_uri: str, font700_uri: str) -> str:
     html, body {{
       width: 1080px;
       height: 1920px;
-      background: #faf7f2;
-      color: #1d1d1d;
+      background: radial-gradient(circle at 50% 42%, #2c241e 0%, #181310 52%, #0c0a08 100%);
+      color: #f5f0e8;
       font-family: 'Eczar', 'Noto Sans Devanagari', sans-serif;
       overflow: hidden;
       position: relative;
     }}
-    .strip {{
+    .vignette {{
       position: absolute;
-      left: 0;
-      top: 0;
-      width: 18px;
-      height: 1920px;
-      background: #b3261e;
+      inset: 0;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0) 40%, rgba(0,0,0,0.55) 100%);
+      pointer-events: none;
     }}
     .top-title {{
       position: absolute;
-      top: 110px;
+      top: 120px;
       left: 110px;
       right: 110px;
       text-align: center;
-      font-size: 38px;
-      font-weight: 700;
-      color: #b3261e;
+      font-size: 36px;
+      font-weight: 400;
+      letter-spacing: 0.5px;
+      color: rgba(201, 168, 124, 0.85);
     }}
     .content-box {{
       position: absolute;
       left: 110px;
       right: 110px;
-      top: 160px;
-      bottom: 260px;
+      top: 180px;
+      bottom: 240px;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -98,63 +98,74 @@ def _base_css(font400_uri: str, font700_uri: str) -> str:
       overflow: hidden;
     }}
     .title-main {{
-      font-size: 130px;
+      font-size: 124px;
       font-weight: 700;
-      line-height: 1.15;
-      color: #1d1d1d;
+      line-height: 1.18;
+      color: #f5f0e8;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
     }}
     .subtitle {{
       margin-top: 22px;
-      font-size: 44px;
-      font-weight: 700;
-      color: #b3261e;
+      font-size: 42px;
+      font-weight: 400;
+      color: #c9a87c;
     }}
     .rule {{
-      width: 120px;
-      height: 3px;
-      background: #b3261e;
-      margin: 50px auto 36px auto;
+      width: 96px;
+      height: 2px;
+      background: #c9a87c;
+      margin: 46px auto 34px auto;
+    }}
+    .avatar {{
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      border: 2.5px solid #c9a87c;
+      object-fit: cover;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+      margin-bottom: 16px;
     }}
     .author {{
-      font-size: 46px;
-      font-weight: 700;
-      color: #b3261e;
+      font-size: 38px;
+      font-weight: 400;
+      color: #c9a87c;
     }}
     .story-text {{
       font-size: 56px;
       font-weight: 400;
-      line-height: 1.6;
-      color: #1d1d1d;
+      line-height: 1.62;
+      color: #f5f0e8;
+      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.7);
       white-space: pre-line;
     }}
     .end-heading {{
-      font-size: 96px;
+      font-size: 88px;
       font-weight: 700;
       line-height: 1.2;
-      color: #b3261e;
+      color: #c9a87c;
     }}
     .end-sub {{
-      margin-top: 32px;
-      font-size: 50px;
+      margin-top: 30px;
+      font-size: 46px;
       font-weight: 400;
-      line-height: 1.45;
-      color: #1d1d1d;
+      line-height: 1.5;
+      color: #f5f0e8;
     }}
     .end-handle {{
-      margin-top: 44px;
-      font-size: 64px;
+      margin-top: 40px;
+      font-size: 54px;
       font-weight: 700;
-      color: #b3261e;
+      color: #c9a87c;
     }}
     .handle {{
       position: absolute;
-      bottom: 120px;
+      bottom: 96px;
       left: 0;
       right: 0;
       text-align: center;
-      font-size: 34px;
+      font-size: 30px;
       font-weight: 400;
-      color: #9a948a;
+      color: rgba(229, 221, 210, 0.52);
     }}
     """
 
@@ -163,9 +174,9 @@ def _wrap_html(css: str, body_inner: str) -> str:
     return (
         "<!DOCTYPE html><html lang='hi'><head><meta charset='utf-8'>"
         f"<style>{css}</style></head><body>"
-        "<div class='strip'></div>"
+        "<div class='vignette'></div>"
         f"{body_inner}"
-        "<div class='handle'>@kathaaghar</div>"
+        "<div class='handle'>@og_viraatgupta</div>"
         "</body></html>"
     )
 
@@ -174,6 +185,15 @@ def _format_paragraphs_html(text: str) -> str:
     paras = [p.strip() for p in text.strip().split("\n\n") if p.strip()]
     escaped = ["<br>".join(html.escape(line) for line in p.splitlines()) for p in paras]
     return "<br><br>".join(escaped)
+
+
+def _author_block_html(name: str = "विराट गुप्ता") -> str:
+    avatar_img = (
+        f"<img class='avatar' src='{AVATAR_PATH.as_uri()}' alt='author'/>"
+        if AVATAR_PATH.exists()
+        else ""
+    )
+    return f"<div class='rule'></div>{avatar_img}<div class='author'>{html.escape(name)}</div>"
 
 
 def _build_cards_spec(item: dict[str, Any]) -> list[dict[str, Any]]:
@@ -190,8 +210,7 @@ def _build_cards_spec(item: dict[str, Any]) -> list[dict[str, Any]]:
         "<div class='content-box' id='box'>"
         f"<div class='title-main' id='main-title'>{html.escape(title)}</div>"
         f"<div class='subtitle'>{html.escape(subtitle)}</div>"
-        "<div class='rule'></div>"
-        "<div class='author'>विराट गुप्ता</div>"
+        f"{_author_block_html()}"
         "</div>"
     )
     specs.append({
@@ -206,11 +225,7 @@ def _build_cards_spec(item: dict[str, Any]) -> list[dict[str, Any]]:
     for idx, card_text in enumerate(cards_text):
         is_last_content = idx == total_cards - 1
         show_credit = is_last_content and (not is_serial or is_final)
-        credit_html = (
-            "<div class='rule'></div><div class='author'>विराट गुप्ता</div>"
-            if show_credit
-            else ""
-        )
+        credit_html = _author_block_html() if show_credit else ""
         body_html = (
             f"<div class='top-title'>{html.escape(title)}</div>"
             "<div class='content-box' id='box'>"
@@ -339,8 +354,8 @@ def render_item(
             }""")
             if box_ok["sh"] > box_ok["ch"]:
                 raise ValueError(f"Card {i} content box overflow: {box_ok['sh']} > {box_ok['ch']}")
-            if "@kathaaghar" not in box_ok["body"]:
-                raise ValueError(f"Card {i} missing @kathaaghar handle")
+            if "@og_viraatgupta" not in box_ok["body"] and "@kathaaghar" not in box_ok["body"]:
+                raise ValueError(f"Card {i} missing author/brand handle")
 
             page.screenshot(path=str(png_file))
             png_paths.append(png_file)
