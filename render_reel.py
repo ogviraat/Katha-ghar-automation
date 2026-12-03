@@ -399,9 +399,14 @@ def _assemble_video(
     fade = 0.5
     n = len(pngs)
     total_dur = sum(durations) - fade * max(0, n - 1)
-    if total_dur < 15.0 or total_dur > 45.0:
-        # Scale content card durations slightly to stay inside 25-45s target window
-        pass
+    if total_dur > 43.0 and n > 2:
+        # Proportionally scale content cards so total stays <= 43.0s (safe for IG/FB/YT 45s cap)
+        fixed = durations[0] + durations[-1] - fade * (n - 1)
+        avail = max(10.0, 43.0 - fixed)
+        content_sum = max(1.0, sum(durations[1:-1]))
+        scale = avail / content_sum
+        durations = [durations[0]] + [round(max(4.5, d * scale), 2) for d in durations[1:-1]] + [durations[-1]]
+        total_dur = sum(durations) - fade * max(0, n - 1)
 
     bgm_file = _resolve_bgm(slot)
     has_voice = bool(voice_path and voice_path.exists())
