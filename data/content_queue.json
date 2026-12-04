@@ -614,7 +614,9 @@
     "question_ig": "क्या आपके मोहल्ले या गाँव में भी कोई ऐसा इंसान था जो सबको जोड़े रखता था? कमेंट में बताइए 📮",
     "question_fb": "दीनदयाल बाबू की कहानी का कौन सा पल आपको सबसे ज़्यादा छू गया?",
     "theme_tag": "#लघुकथा #गाँव #समाप्त",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-04",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-04-evening-dakiya_p3/2026-12-04_evening_dakiya_p3_kathaaghar.mp4"
   },
   {
     "id": "s002_chai_p1",
