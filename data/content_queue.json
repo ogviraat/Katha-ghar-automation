@@ -638,7 +638,9 @@
     "question_ig": "कभी सफ़र में किसी अनजान की मेहरबानी ने आपका दिन बनाया है? 🍵",
     "question_fb": "शांति अम्मा जैसी कोई शख़्सियत आपको कभी रास्ते में मिली है?",
     "theme_tag": "#लघुकथा #चाय #सफ़र",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-05",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-05-evening-chai_p1/2026-12-05_evening_chai_p1_kathaaghar.mp4"
   },
   {
     "id": "s002_chai_p2",
