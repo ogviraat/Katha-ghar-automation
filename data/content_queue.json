@@ -118,7 +118,9 @@
     "question_ig": "आपके लिए 'घर' क्या है — जगह, या एहसास? 🏡",
     "question_fb": "घर और मकान में फ़र्क क्या होता है? आपने कब महसूस किया?",
     "theme_tag": "#घर #शहर",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-05",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-05-afternoon-beghar/2026-12-05_afternoon_beghar_kathaaghar.mp4"
   },
   {
     "id": "p007_kamra",
