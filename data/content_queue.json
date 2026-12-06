@@ -690,7 +690,9 @@
     "question_ig": "अम्मा की कहानी पढ़कर कैसा महसूस हुआ? कमेंट में अपनी बात साझा करें 🤍",
     "question_fb": "कभी ऐसा हुआ है कि किसी के लिए कुछ करने में देर हो गई हो?",
     "theme_tag": "#लघुकथा #चाय #यादें",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-07",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-07-evening-chai_p3/2026-12-07_evening_chai_p3_kathaaghar.mp4"
   },
   {
     "id": "s003_ped_p1",
