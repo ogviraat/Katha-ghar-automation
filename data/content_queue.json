@@ -218,7 +218,9 @@
     "question_ig": "क्या आपके जीवन में कोई है जो रोज़ पूछता हो 'आज कैसा लगा?' 💬",
     "question_fb": "शहरी ज़िंदगी में सबसे बड़ी कमी क्या लगती है आपको?",
     "theme_tag": "#अकेलापन #शहर",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-10",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-10-afternoon-suna_man/2026-12-10_afternoon_suna_man_kathaaghar.mp4"
   },
   {
     "id": "p012_sapne",
