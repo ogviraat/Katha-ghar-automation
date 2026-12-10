@@ -962,7 +962,9 @@
     "question_ig": "ज़िंदगी की सबसे बड़ी आँधी में आपको किसने संभाला था? कमेंट में बताइए 🌪️",
     "question_fb": "नीम वाला मकान — अध्याय ९। कल अध्याय १० — इस कहानी का एक नया मोड़!",
     "theme_tag": "#उपन्यास #नीमवालामकान",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-10",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-10-morning-neem_ep9/2026-12-10_morning_neem_ep9_kathaaghar.mp4"
   },
   {
     "id": "n001_neem_makan_ep10",
