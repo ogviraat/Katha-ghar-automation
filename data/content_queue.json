@@ -1018,7 +1018,9 @@
     "question_ig": "कभी किसी अनजान की ऐसी मदद मिली है जो आज तक याद हो? 🚂",
     "question_fb": "महेश बाबू जैसी ईमानदारी और भरोसा आज भी दिखता है क्या?",
     "theme_tag": "#लघुकथा #रेलवे #इंसानियत",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-14",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-14-evening-ticket_p1/2026-12-14_evening_ticket_p1_kathaaghar.mp4"
   },
   {
     "id": "s004_ticket_p2",
