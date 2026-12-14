@@ -1172,7 +1172,9 @@
     "question_ig": "अपने गाँव या कस्बे में लौटकर सेवा करने का फ़ैसला कैसा लगता है आपको? 🩺",
     "question_fb": "नीम वाला मकान — अध्याय ११। आगे क्या नया मोड़ आएगा?",
     "theme_tag": "#उपन्यास #नीमवालामकान",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-14",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-14-morning-neem_ep11/2026-12-14_morning_neem_ep11_kathaaghar.mp4"
   },
   {
     "id": "n001_neem_makan_ep12",
