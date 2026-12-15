@@ -1044,7 +1044,9 @@
     "question_ig": "किसी की छोटी सी मदद से किसी की पूरी ज़िंदगी बदल सकती है — क्या आपने ऐसा देखा है? 🎫",
     "question_fb": "कल अंतिम भाग — उस लिफ़ाफ़े के अंदर क्या था?",
     "theme_tag": "#लघुकथा #रेलवे #भरोसा",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-15",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-15-evening-ticket_p2/2026-12-15_evening_ticket_p2_kathaaghar.mp4"
   },
   {
     "id": "s004_ticket_p3",
