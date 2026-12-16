@@ -1094,7 +1094,9 @@
     "question_ig": "क्या आपके घर में भी कोई पुरानी चीज़ है जिसे बड़े संभाल कर रखते हैं? 🚲",
     "question_fb": "पुरानी साइकिल — भाग १। दादू ईशान से क्या कहने वाले हैं?",
     "theme_tag": "#लघुकथा #दादू #परिवार",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-17",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-17-evening-cycle_p1/2026-12-17_evening_cycle_p1_kathaaghar.mp4"
   },
   {
     "id": "s005_cycle_p2",
