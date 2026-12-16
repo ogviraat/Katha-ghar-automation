@@ -1070,7 +1070,9 @@
     "question_ig": "टिकट बाबू की यह कहानी आपको कैसी लगी? कमेंट में ज़रूर बताइए 💛",
     "question_fb": "क्या नेकी की ऐसी चेन आज भी चल सकती है?",
     "theme_tag": "#लघुकथा #रेलवे #समाप्त",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-16",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-16-evening-ticket_p3/2026-12-16_evening_ticket_p3_kathaaghar.mp4"
   },
   {
     "id": "s005_cycle_p1",
