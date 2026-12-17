@@ -46,29 +46,22 @@ def _find_fonts() -> tuple[str, str]:
     return FONT_400.as_uri(), FONT_700.as_uri()
 
 
-def _pick_bg_video(seed: str) -> Path | None:
-    if not BG_VIDEOS_DIR.exists():
-        return None
-    vids = sorted(
-        p for p in BG_VIDEOS_DIR.iterdir()
-        if p.is_file() and p.suffix.lower() in (".mp4", ".mov", ".m4v")
-    )
-    if not vids:
-        return None
-    idx = int(hashlib.md5(seed.encode("utf-8")).hexdigest(), 16) % len(vids)
-    return vids[idx]
-
-
-def _pick_bg_photo(seed: str) -> Path | None:
+def _pick_bg_media(seed: str) -> tuple[Path | None, Path | None]:
+    """Rotate across BOTH Viraat's solo photos and solo videos; returns (bg_video, bg_photo)."""
+    pool: list[tuple[str, Path]] = []
+    if BG_VIDEOS_DIR.exists():
+        for p in sorted(BG_VIDEOS_DIR.iterdir()):
+            if p.is_file() and p.suffix.lower() in (".mp4", ".mov", ".m4v"):
+                pool.append(("video", p))
     if BG_PHOTOS_DIR.exists():
-        imgs = sorted(
-            p for p in BG_PHOTOS_DIR.iterdir()
-            if p.is_file() and p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
-        )
-        if imgs:
-            idx = int(hashlib.md5(seed.encode("utf-8")).hexdigest(), 16) % len(imgs)
-            return imgs[idx]
-    return AVATAR_PATH if AVATAR_PATH.exists() else None
+        for p in sorted(BG_PHOTOS_DIR.iterdir()):
+            if p.is_file() and p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+                pool.append(("photo", p))
+    if pool:
+        idx = int(hashlib.md5(seed.encode("utf-8")).hexdigest(), 16) % len(pool)
+        kind, chosen = pool[idx]
+        return (chosen, None) if kind == "video" else (None, chosen)
+    return (None, AVATAR_PATH if AVATAR_PATH.exists() else None)
 
 
 def _clean_subtitle(subtitle: str) -> str:
@@ -359,8 +352,7 @@ def render_item(
     out_dir.mkdir(parents=True, exist_ok=True)
     font400_uri, font700_uri = _find_fonts()
     seed = item.get("id", item.get("title", "reel"))
-    bg_video = _pick_bg_video(seed)
-    bg_photo = None if bg_video else _pick_bg_photo(seed)
+    bg_video, bg_photo = _pick_bg_media(seed)
     transparent_bg = bg_video is not None
 
     css = _base_css(font400_uri, font700_uri, transparent_bg=transparent_bg)
