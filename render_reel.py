@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import os
@@ -18,6 +19,8 @@ FONT_400 = FONT_DIR / "eczar-devanagari-400-normal.woff2"
 FONT_700 = FONT_DIR / "eczar-devanagari-700-normal.woff2"
 BGM_DIR = ROOT / "assets"
 AVATAR_PATH = ROOT / "assets" / "avatar.jpg"
+BG_PHOTOS_DIR = ROOT / "assets" / "bg_photos"
+BG_VIDEOS_DIR = ROOT / "assets" / "bg_videos"
 
 
 def _resolve_bgm(slot: str) -> Path | None:
@@ -43,7 +46,45 @@ def _find_fonts() -> tuple[str, str]:
     return FONT_400.as_uri(), FONT_700.as_uri()
 
 
-def _base_css(font400_uri: str, font700_uri: str) -> str:
+def _pick_bg_video(seed: str) -> Path | None:
+    if not BG_VIDEOS_DIR.exists():
+        return None
+    vids = sorted(
+        p for p in BG_VIDEOS_DIR.iterdir()
+        if p.is_file() and p.suffix.lower() in (".mp4", ".mov", ".m4v")
+    )
+    if not vids:
+        return None
+    idx = int(hashlib.md5(seed.encode("utf-8")).hexdigest(), 16) % len(vids)
+    return vids[idx]
+
+
+def _pick_bg_photo(seed: str) -> Path | None:
+    if BG_PHOTOS_DIR.exists():
+        imgs = sorted(
+            p for p in BG_PHOTOS_DIR.iterdir()
+            if p.is_file() and p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
+        )
+        if imgs:
+            idx = int(hashlib.md5(seed.encode("utf-8")).hexdigest(), 16) % len(imgs)
+            return imgs[idx]
+    return AVATAR_PATH if AVATAR_PATH.exists() else None
+
+
+def _clean_subtitle(subtitle: str) -> str:
+    """Hide generic labels like 'एक नज़्म', 'एक क्षणिका', 'एक कविता'."""
+    s = subtitle.strip()
+    hidden = {"एक नज़्म", "एक क्षणिका", "एक कविता", "एक शेर", "एक लघुकथा"}
+    if s in hidden:
+        return ""
+    for prefix in ("एक लघुकथा — ", "एक लघुकथा - ", "उपन्यास — ", "उपन्यास - "):
+        if s.startswith(prefix):
+            s = s[len(prefix):].strip()
+    return s
+
+
+def _base_css(font400_uri: str, font700_uri: str, transparent_bg: bool = False) -> str:
+    body_bg = "background: transparent;" if transparent_bg else "background: radial-gradient(circle at 50% 42%, #2c241e 0%, #181310 52%, #0c0a08 100%);"
     return f"""
     @font-face {{
       font-family: 'Eczar';
@@ -61,16 +102,27 @@ def _base_css(font400_uri: str, font700_uri: str) -> str:
     html, body {{
       width: 1080px;
       height: 1920px;
-      background: radial-gradient(circle at 50% 42%, #2c241e 0%, #181310 52%, #0c0a08 100%);
+      {body_bg}
       color: #f5f0e8;
       font-family: 'Eczar', 'Noto Sans Devanagari', sans-serif;
       overflow: hidden;
       position: relative;
     }}
+    .bg-photo {{
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+      object-fit: cover;
+      opacity: 0.24;
+      filter: blur(8px) saturate(0.85);
+      transform: scale(1.06);
+      pointer-events: none;
+    }}
     .vignette {{
       position: absolute;
       inset: 0;
-      background: radial-gradient(ellipse at center, rgba(0,0,0,0) 40%, rgba(0,0,0,0.55) 100%);
+      background: radial-gradient(ellipse at center, rgba(12,10,8,0.35) 25%, rgba(8,6,5,0.82) 100%);
       pointer-events: none;
     }}
     .top-title {{
@@ -170,10 +222,16 @@ def _base_css(font400_uri: str, font700_uri: str) -> str:
     """
 
 
-def _wrap_html(css: str, body_inner: str) -> str:
+def _wrap_html(css: str, body_inner: str, bg_photo: Path | None = None, transparent_bg: bool = False) -> str:
+    photo_tag = (
+        f"<img class='bg-photo' src='{bg_photo.as_uri()}' alt=''/>"
+        if (not transparent_bg and bg_photo and bg_photo.exists())
+        else ""
+    )
     return (
         "<!DOCTYPE html><html lang='hi'><head><meta charset='utf-8'>"
         f"<style>{css}</style></head><body>"
+        f"{photo_tag}"
         "<div class='vignette'></div>"
         f"{body_inner}"
         "<div class='handle'>@og_viraatgupta</div>"
@@ -205,11 +263,13 @@ def _build_cards_spec(item: dict[str, Any]) -> list[dict[str, Any]]:
 
     specs: list[dict[str, Any]] = []
 
-    # Card 0: Title card
+    # Card 0: Title card (hide generic labels like 'एक नज़्म', 'एक क्षणिका')
+    clean_sub = _clean_subtitle(subtitle)
+    sub_html = f"<div class='subtitle'>{html.escape(clean_sub)}</div>" if clean_sub else ""
     title_html = (
         "<div class='content-box' id='box'>"
         f"<div class='title-main' id='main-title'>{html.escape(title)}</div>"
-        f"<div class='subtitle'>{html.escape(subtitle)}</div>"
+        f"{sub_html}"
         f"{_author_block_html()}"
         "</div>"
     )
@@ -298,7 +358,12 @@ def render_item(
 
     out_dir.mkdir(parents=True, exist_ok=True)
     font400_uri, font700_uri = _find_fonts()
-    css = _base_css(font400_uri, font700_uri)
+    seed = item.get("id", item.get("title", "reel"))
+    bg_video = _pick_bg_video(seed)
+    bg_photo = None if bg_video else _pick_bg_photo(seed)
+    transparent_bg = bg_video is not None
+
+    css = _base_css(font400_uri, font700_uri, transparent_bg=transparent_bg)
     specs = _build_cards_spec(item)
 
     png_paths: list[Path] = []
@@ -308,7 +373,7 @@ def render_item(
         for i, spec in enumerate(specs):
             html_file = out_dir / f"card_{i:02d}.html"
             png_file = out_dir / f"card_{i:02d}.png"
-            html_file.write_text(_wrap_html(css, spec["html"]), encoding="utf-8")
+            html_file.write_text(_wrap_html(css, spec["html"], bg_photo=bg_photo, transparent_bg=transparent_bg), encoding="utf-8")
             page.goto(html_file.as_uri(), wait_until="load")
             page.evaluate("() => document.fonts.ready")
 
@@ -357,7 +422,7 @@ def render_item(
             if "@og_viraatgupta" not in box_ok["body"] and "@kathaaghar" not in box_ok["body"]:
                 raise ValueError(f"Card {i} missing author/brand handle")
 
-            page.screenshot(path=str(png_file))
+            page.screenshot(path=str(png_file), omit_background=transparent_bg)
             png_paths.append(png_file)
         browser.close()
 
@@ -367,7 +432,7 @@ def render_item(
 
     # Assemble MP4 with ffmpeg xfade (0.5s fade between cards)
     durations = [s["duration"] for s in specs]
-    _assemble_video(png_paths, durations, output_mp4, slot=slot, voice_path=voice_path)
+    _assemble_video(png_paths, durations, output_mp4, slot=slot, voice_path=voice_path, bg_video=bg_video)
 
     # ffprobe verification
     probe = _ffprobe_check(output_mp4)
@@ -395,6 +460,7 @@ def _assemble_video(
     out_mp4: Path,
     slot: str = "afternoon",
     voice_path: Path | None = None,
+    bg_video: Path | None = None,
 ) -> None:
     fade = 0.5
     n = len(pngs)
@@ -410,6 +476,7 @@ def _assemble_video(
 
     bgm_file = _resolve_bgm(slot)
     has_voice = bool(voice_path and voice_path.exists())
+    has_bg_video = bool(bg_video and bg_video.exists())
     cmd = ["ffmpeg", "-y"]
     for p, dur in zip(pngs, durations):
         cmd += ["-loop", "1", "-t", f"{dur:.2f}", "-i", str(p)]
@@ -421,10 +488,13 @@ def _assemble_video(
 
     if has_voice:
         cmd += ["-i", str(voice_path)]
+    if has_bg_video:
+        cmd += ["-stream_loop", "-1", "-t", f"{total_dur:.2f}", "-i", str(bg_video)]
 
     fc_parts = []
+    pix_fmt = "rgba" if has_bg_video else "yuv420p"
     for i in range(n):
-        fc_parts.append(f"[{i}:v]fps=30,format=yuv420p,setsar=1[v{i}]")
+        fc_parts.append(f"[{i}:v]fps=30,format={pix_fmt},setsar=1[v{i}]")
 
     if n == 1:
         v_map = "[v0]"
@@ -436,6 +506,15 @@ def _assemble_video(
             prev = f"x{i - 1}"
             fc_parts.append(f"[{prev}][v{i}]xfade=transition=fade:duration={fade}:offset={offset:.2f}[x{i}]")
         v_map = f"[x{n - 1}]"
+
+    if has_bg_video:
+        bg_idx = n + (2 if has_voice else 1)
+        fc_parts.append(
+            f"[{bg_idx}:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+            f"crop=1080:1920,fps=30,eq=brightness=-0.35:saturation=0.85,gblur=sigma=2.5[bgv]"
+        )
+        fc_parts.append(f"[bgv]{v_map}overlay=0:0:shortest=1,format=yuv420p[vfinal]")
+        v_map = "[vfinal]"
 
     audio_idx = n
     fade_out_start = max(0.0, total_dur - 2.2)
