@@ -378,7 +378,9 @@
     "question_ig": "कौन सा एक पल है जिसे आप रोकना चाहते? कमेंट में बताइए ⏳",
     "question_fb": "ज़िंदगी का वो सबसे खूबसूरत पल जो आज भी दिल में ताज़ा है?",
     "theme_tag": "#वक़्त #यादें",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-18",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-18-afternoon-waqt/2026-12-18_afternoon_waqt_kathaaghar.mp4"
   },
   {
     "id": "p020_tanha",
