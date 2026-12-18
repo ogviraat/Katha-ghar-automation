@@ -1146,7 +1146,9 @@
     "question_ig": "कभी किसी चीज़ के पीछे कोई ऐसी आदत देखी है जिसका राज़ बहुत गहरा हो? 🕰️",
     "question_fb": "कल अंतिम भाग — दादी ने पाँच बजे का क्या राज़ बताया?",
     "theme_tag": "#लघुकथा #दादी #वक़्त",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-19",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-19-evening-ghadi_p1/2026-12-19_evening_ghadi_p1_kathaaghar.mp4"
   },
   {
     "id": "s006_ghadi_p2",
