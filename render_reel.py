@@ -159,16 +159,16 @@ def _base_css(font400_uri: str, font700_uri: str, transparent_bg: bool = False) 
       width: 96px;
       height: 2px;
       background: #c9a87c;
-      margin: 46px auto 34px auto;
+      margin: 32px auto 24px auto;
     }}
     .avatar {{
-      width: 112px;
-      height: 112px;
+      width: 96px;
+      height: 96px;
       border-radius: 50%;
       border: 2.5px solid #c9a87c;
       object-fit: cover;
       box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }}
     .author {{
       font-size: 38px;
@@ -381,13 +381,13 @@ def render_item(
                     }
                 }""")
 
-            # Fit story text safely (never below 50px per Design D rules)
+            # Fit story text safely (down to 42px for longer 15-line poems)
             if spec["kind"] == "content":
                 overflow = page.evaluate("""() => {
                     const box = document.getElementById('box');
                     const el = document.getElementById('story');
                     let fs = 56;
-                    while (fs > 50 && box.scrollHeight > box.clientHeight) {
+                    while (fs > 42 && box.scrollHeight > box.clientHeight) {
                         fs -= 2;
                         el.style.fontSize = fs + 'px';
                     }
@@ -395,7 +395,7 @@ def render_item(
                 }""")
                 if overflow["scrollHeight"] > overflow["clientHeight"]:
                     raise ValueError(
-                        f"Card {i} overflows even at 50px ({overflow}). Shorten card text."
+                        f"Card {i} overflows even at 42px ({overflow}). Shorten card text."
                     )
 
                 dom_text = page.locator("#story").inner_text()
