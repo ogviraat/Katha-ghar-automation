@@ -418,7 +418,9 @@
     "question_ig": "अभी आपकी ज़िंदगी किस रंग में है? कमेंट में बताइए 🎨",
     "question_fb": "ज़िंदगी के सबसे अनोखे रंग को आप क्या नाम देंगे?",
     "theme_tag": "#ज़िंदगी #रंग",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-20",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-20-afternoon-rang/2026-12-20_afternoon_rang_kathaaghar.mp4"
   },
   {
     "id": "p022_mitti",
