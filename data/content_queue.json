@@ -1366,7 +1366,9 @@
     "question_ig": "किताबों से शुरू हुई दोस्ती सबसे खूबसूरत होती है — क्या आपने भी ऐसा महसूस किया है? 📖",
     "question_fb": "नीम वाला मकान — अध्याय १८।",
     "theme_tag": "#उपन्यास #नीमवालामकान",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-21",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-21-morning-neem_ep18/2026-12-21_morning_neem_ep18_kathaaghar.mp4"
   },
   {
     "id": "n001_neem_makan_ep19",
