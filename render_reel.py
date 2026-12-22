@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""Render Design D (किताब का पन्ना) 1080x1920 Hindi text-card reels via Playwright + ffmpeg."""
+"""Render 1080x1920 Hindi poetry & story reels via Playwright + ffmpeg.
+
+Standalone poems rotate across 4 handcrafted indie-cinema styles inspired by real human editors:
+  1. upper_centered   - Warm dusk photo/video, clean white text in upper negative space
+  2. left_red_bar     - Moody film grading, left-aligned text with thin crimson vertical bar (|)
+  3. cinema_letterbox - Top/bottom black letterbox bars, golden-sepia frame, soft centered text
+  4. editorial_left   - Desaturated street-film look, crisp left-aligned text, tiny bottom-left signature
+
+Serial stories/novels (is_serial=True) use a clean Vintage Book Parchment chapter format.
+"""
 
 from __future__ import annotations
 
@@ -23,6 +32,15 @@ BG_PHOTOS_DIR = ROOT / "assets" / "bg_photos"
 BG_VIDEOS_DIR = ROOT / "assets" / "bg_videos"
 
 
+def _find_fonts() -> tuple[str, str]:
+    """Return file:// URLs for Eczar Devanagari 400 and 700 woff2 fonts."""
+    if not FONT_400.exists() or not FONT_700.exists():
+        raise FileNotFoundError(
+            f"Eczar fonts missing in {FONT_DIR}. Run `npm install` first."
+        )
+    return FONT_400.as_uri(), FONT_700.as_uri()
+
+
 def _resolve_bgm(slot: str) -> Path | None:
     """Return mood-specific BGM file if present, else default bgm.mp3/wav."""
     candidates = [
@@ -35,15 +53,6 @@ def _resolve_bgm(slot: str) -> Path | None:
         if path.exists():
             return path
     return None
-
-
-def _find_fonts() -> tuple[str, str]:
-    """Return file:// URLs for Eczar Devanagari 400 and 700 woff2 fonts."""
-    if not FONT_400.exists() or not FONT_700.exists():
-        raise FileNotFoundError(
-            f"Eczar fonts missing in {FONT_DIR}. Run `npm install` first."
-        )
-    return FONT_400.as_uri(), FONT_700.as_uri()
 
 
 def _pick_bg_media(seed: str) -> tuple[Path | None, Path | None]:
@@ -76,91 +85,28 @@ def _clean_subtitle(subtitle: str) -> str:
     return s
 
 
-def _pick_theme(item: dict[str, Any]) -> dict[str, str]:
-    """Select visual palette & mood dynamically based on topic (theme_tag / type / is_serial)."""
-    tag = item.get("theme_tag", "")
-    is_serial = bool(item.get("is_serial", False))
-    itype = item.get("type", "")
-
-    if is_serial or itype in ("upanyaas_chapter", "laghukatha", "story_part"):
-        # Theme 5: Warm Vintage Book Parchment for stories & novel chapters
-        return {
-            "name": "story_parchment",
-            "bg": "radial-gradient(circle at 50% 35%, #f7f1e6 0%, #ede3d2 65%, #e2d4be 100%)",
-            "text": "#1f1a17",
-            "accent": "#9e2a2b",
-            "muted": "rgba(31, 26, 23, 0.55)",
-            "vignette": "radial-gradient(ellipse at center, rgba(247,241,230,0) 55%, rgba(160,138,108,0.28) 100%)",
-            "shadow": "none",
-            "photo_opacity": "0.10",
-            "align": "center",
-        }
-    if any(k in tag for k in ("चाँद", "प्रेम", "यादें", "जुदाई", "इंतज़ार", "सितारे")):
-        # Theme 1: Midnight Indigo & Silver-Champagne
-        return {
-            "name": "love_moon",
-            "bg": "radial-gradient(circle at 50% 38%, #1a243b 0%, #0e1422 55%, #060910 100%)",
-            "text": "#f4f6fb",
-            "accent": "#d8c7a3",
-            "muted": "rgba(216, 199, 163, 0.60)",
-            "vignette": "radial-gradient(ellipse at center, rgba(10,14,24,0.28) 25%, rgba(4,6,12,0.84) 100%)",
-            "shadow": "0 3px 18px rgba(0, 0, 0, 0.75)",
-            "photo_opacity": "0.24",
-            "align": "center",
-        }
-    if any(k in tag for k in ("बारिश", "मिट्टी", "प्रकृति", "गाँव", "चाय", "माँ")):
-        # Theme 2: Monsoon Forest Teal & Warm Amber
-        return {
-            "name": "rain_nature",
-            "bg": "radial-gradient(circle at 50% 40%, #152b26 0%, #0c1a17 55%, #050c0a 100%)",
-            "text": "#f3f5f0",
-            "accent": "#e0a96d",
-            "muted": "rgba(224, 169, 109, 0.62)",
-            "vignette": "radial-gradient(ellipse at center, rgba(8,18,15,0.28) 25%, rgba(3,8,6,0.85) 100%)",
-            "shadow": "0 3px 18px rgba(0, 0, 0, 0.75)",
-            "photo_opacity": "0.24",
-            "align": "center",
-        }
-    if any(k in tag for k in ("हिम्मत", "सपने", "संघर्ष", "ताक़त", "उम्मीद", "बदलाव")):
-        # Theme 4: Dawn Espresso-Crimson & Coral Gold
-        return {
-            "name": "strength_dawn",
-            "bg": "radial-gradient(circle at 50% 40%, #301715 0%, #1a0c0b 55%, #0b0505 100%)",
-            "text": "#faf4ef",
-            "accent": "#e39774",
-            "muted": "rgba(227, 151, 116, 0.62)",
-            "vignette": "radial-gradient(ellipse at center, rgba(20,10,9,0.28) 25%, rgba(8,4,4,0.85) 100%)",
-            "shadow": "0 3px 18px rgba(0, 0, 0, 0.75)",
-            "photo_opacity": "0.24",
-            "align": "center",
-        }
-    # Theme 3 (Default): Mumbai Night Charcoal & Warm Gold
-    return {
-        "name": "city_night",
-        "bg": "radial-gradient(circle at 50% 42%, #2c241e 0%, #181310 52%, #0c0a08 100%)",
-        "text": "#f5f0e8",
-        "accent": "#c9a87c",
-        "muted": "rgba(229, 221, 210, 0.55)",
-        "vignette": "radial-gradient(ellipse at center, rgba(12,10,8,0.35) 25%, rgba(8,6,5,0.82) 100%)",
-        "shadow": "0 3px 16px rgba(0, 0, 0, 0.7)",
-        "photo_opacity": "0.24",
-        "align": "center",
-    }
+def _pick_style(item: dict[str, Any]) -> str:
+    """Choose visual layout style: serial stories get story_parchment; poems rotate 4 indie styles."""
+    if bool(item.get("is_serial", False)) or item.get("type") in (
+        "upanyaas_chapter",
+        "laghukatha",
+        "story_part",
+    ):
+        return "story_parchment"
+    styles = ["upper_centered", "left_red_bar", "cinema_letterbox", "editorial_left"]
+    seed = item.get("id", item.get("title", "poem"))
+    idx = int(hashlib.md5(f"style:{seed}".encode("utf-8")).hexdigest(), 16) % len(styles)
+    return styles[idx]
 
 
 def _base_css(
     font400_uri: str,
     font700_uri: str,
-    theme: dict[str, str],
+    style: str,
     transparent_bg: bool = False,
 ) -> str:
-    body_bg = "background: transparent;" if transparent_bg else f"background: {theme['bg']};"
-    text_col = "#f5f0e8" if transparent_bg else theme["text"]
-    accent_col = "#c9a87c" if transparent_bg else theme["accent"]
-    muted_col = "rgba(229, 221, 210, 0.65)" if transparent_bg else theme["muted"]
-    vignette_bg = "radial-gradient(ellipse at center, rgba(12,10,8,0.30) 25%, rgba(8,6,5,0.78) 100%)" if transparent_bg else theme["vignette"]
-    shadow_css = "0 3px 18px rgba(0, 0, 0, 0.8)" if transparent_bg else theme["shadow"]
-    return f"""
+    # Shared font-faces & reset
+    common = f"""
     @font-face {{
       font-family: 'Eczar';
       font-style: normal;
@@ -177,139 +123,247 @@ def _base_css(
     html, body {{
       width: 1080px;
       height: 1920px;
-      {body_bg}
-      color: {text_col};
+      background: {'transparent' if transparent_bg else '#0c0a08'};
+      color: #f5f2ed;
       font-family: 'Eczar', 'Noto Sans Devanagari', sans-serif;
       overflow: hidden;
       position: relative;
     }}
-    .bg-photo {{
-      position: absolute;
-      inset: 0;
-      width: 1080px;
-      height: 1920px;
+    """
+
+    if style == "story_parchment":
+        return common + f"""
+        html, body {{
+          background: {'transparent' if transparent_bg else 'radial-gradient(circle at 50% 35%, #f7f1e6 0%, #ede3d2 65%, #e2d4be 100%)'};
+          color: {'#f5f2ed' if transparent_bg else '#1f1a17'};
+        }}
+        .bg-photo {{
+          position: absolute; inset: 0; width: 1080px; height: 1920px;
+          object-fit: cover; opacity: 0.10; filter: blur(6px) saturate(0.75);
+          pointer-events: none;
+        }}
+        .scrim {{
+          position: absolute; inset: 0;
+          background: {'radial-gradient(ellipse at center, rgba(12,10,8,0.35) 25%, rgba(8,6,5,0.82) 100%)' if transparent_bg else 'radial-gradient(ellipse at center, rgba(247,241,230,0) 55%, rgba(160,138,108,0.28) 100%)'};
+          pointer-events: none;
+        }}
+        .top-title {{
+          position: absolute; top: 120px; left: 110px; right: 110px;
+          text-align: center; font-size: 36px; font-weight: 400;
+          color: {'#e0a96d' if transparent_bg else '#9e2a2b'};
+        }}
+        .content-box {{
+          position: absolute; left: 110px; right: 110px; top: 180px; bottom: 240px;
+          display: flex; flex-direction: column; justify-content: center;
+          align-items: center; text-align: center; overflow: hidden;
+        }}
+        .title-main {{
+          font-size: 118px; font-weight: 700; line-height: 1.18;
+          color: {'#f5f2ed' if transparent_bg else '#1f1a17'};
+        }}
+        .subtitle {{
+          margin-top: 22px; font-size: 42px; font-weight: 400;
+          color: {'#e0a96d' if transparent_bg else '#9e2a2b'};
+        }}
+        .rule {{
+          width: 96px; height: 2px;
+          background: {'#e0a96d' if transparent_bg else '#9e2a2b'};
+          margin: 32px auto 24px auto;
+        }}
+        .avatar {{
+          width: 92px; height: 92px; border-radius: 50%;
+          border: 2.5px solid {'#e0a96d' if transparent_bg else '#9e2a2b'};
+          object-fit: cover; margin-bottom: 12px;
+        }}
+        .author {{
+          font-size: 36px; font-weight: 400;
+          color: {'#e0a96d' if transparent_bg else '#9e2a2b'};
+        }}
+        .story-text {{
+          font-size: 54px; font-weight: 400; line-height: 1.62;
+          color: {'#f5f2ed' if transparent_bg else '#1f1a17'};
+          white-space: pre-line;
+        }}
+        .end-heading {{
+          font-size: 86px; font-weight: 700; line-height: 1.2;
+          color: {'#e0a96d' if transparent_bg else '#9e2a2b'};
+        }}
+        .end-sub {{
+          margin-top: 28px; font-size: 44px; font-weight: 400; line-height: 1.5;
+          color: {'#f5f2ed' if transparent_bg else '#1f1a17'};
+        }}
+        .end-handle {{
+          margin-top: 38px; font-size: 50px; font-weight: 700;
+          color: {'#e0a96d' if transparent_bg else '#9e2a2b'};
+        }}
+        .handle {{
+          position: absolute; bottom: 96px; left: 0; right: 0;
+          text-align: center; font-size: 28px;
+          color: {'rgba(245,242,237,0.6)' if transparent_bg else 'rgba(31,26,23,0.52)'};
+        }}
+        """
+
+    if style == "cinema_letterbox":
+        return common + """
+        .bg-photo {
+          position: absolute; left: 0; right: 0; top: 360px; height: 1200px;
+          width: 1080px; object-fit: cover;
+          filter: sepia(0.35) contrast(1.08) brightness(0.68);
+          pointer-events: none;
+        }
+        .bar-top {
+          position: absolute; top: 0; left: 0; right: 0; height: 360px;
+          background: #050505; pointer-events: none;
+        }
+        .bar-bottom {
+          position: absolute; bottom: 0; left: 0; right: 0; height: 360px;
+          background: #050505; pointer-events: none;
+        }
+        .scrim {
+          position: absolute; left: 0; right: 0; top: 360px; height: 1200px;
+          background: radial-gradient(ellipse at center, rgba(12,9,6,0.28) 20%, rgba(5,4,3,0.68) 100%);
+          pointer-events: none;
+        }
+        .content-box {
+          position: absolute; left: 100px; right: 100px; top: 400px; bottom: 400px;
+          display: flex; flex-direction: column; justify-content: center;
+          align-items: center; text-align: center; overflow: hidden;
+        }
+        .story-text {
+          font-size: 44px; font-weight: 400; line-height: 1.65;
+          color: rgba(247, 240, 228, 0.92);
+          text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
+          white-space: pre-line;
+        }
+        .handle {
+          position: absolute; bottom: 260px; left: 0; right: 0;
+          text-align: center; font-size: 26px; letter-spacing: 0.6px;
+          color: rgba(216, 199, 163, 0.55);
+        }
+        """
+
+    if style == "left_red_bar":
+        return common + """
+        .bg-photo {
+          position: absolute; inset: 0; width: 1080px; height: 1920px;
+          object-fit: cover;
+          filter: contrast(1.08) saturate(0.75) brightness(0.72);
+          pointer-events: none;
+        }
+        .scrim {
+          position: absolute; inset: 0;
+          background: linear-gradient(to bottom, rgba(6,10,8,0.78) 0%, rgba(6,10,8,0.32) 48%, rgba(6,10,8,0.58) 100%);
+          pointer-events: none;
+        }
+        .content-box {
+          position: absolute; left: 90px; right: 130px; top: 240px; bottom: 260px;
+          display: flex; flex-direction: column; justify-content: flex-start;
+          align-items: flex-start; text-align: left; overflow: hidden;
+        }
+        .story-text {
+          font-size: 42px; font-weight: 400; line-height: 1.62;
+          color: #f6f6f4;
+          border-left: 5px solid #c93b2b;
+          padding-left: 28px;
+          text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
+          white-space: pre-line;
+        }
+        .handle {
+          position: absolute; bottom: 130px; left: 90px;
+          text-align: left; font-size: 26px;
+          color: rgba(246, 246, 244, 0.55);
+        }
+        """
+
+    if style == "editorial_left":
+        return common + """
+        .bg-photo {
+          position: absolute; inset: 0; width: 1080px; height: 1920px;
+          object-fit: cover;
+          filter: saturate(0.62) contrast(1.12) brightness(0.70);
+          pointer-events: none;
+        }
+        .scrim {
+          position: absolute; inset: 0;
+          background: linear-gradient(to bottom, rgba(8,8,10,0.80) 0%, rgba(8,8,10,0.28) 50%, rgba(8,8,10,0.62) 100%);
+          pointer-events: none;
+        }
+        .content-box {
+          position: absolute; left: 90px; right: 130px; top: 240px; bottom: 260px;
+          display: flex; flex-direction: column; justify-content: flex-start;
+          align-items: flex-start; text-align: left; overflow: hidden;
+        }
+        .story-text {
+          font-size: 42px; font-weight: 400; line-height: 1.62;
+          color: #f4f4f2;
+          text-shadow: 0 2px 12px rgba(0, 0, 0, 0.80);
+          white-space: pre-line;
+        }
+        .handle {
+          position: absolute; bottom: 130px; left: 90px;
+          text-align: left; font-size: 26px; font-style: italic;
+          color: rgba(244, 244, 242, 0.58);
+        }
+        """
+
+    # Default indie poem style: upper_centered (@witthashu warm dusk aesthetic)
+    return common + """
+    .bg-photo {
+      position: absolute; inset: 0; width: 1080px; height: 1920px;
       object-fit: cover;
-      opacity: {theme['photo_opacity']};
-      filter: blur(8px) saturate(0.85);
-      transform: scale(1.06);
+      filter: sepia(0.28) contrast(1.06) brightness(0.75);
       pointer-events: none;
-    }}
-    .vignette {{
-      position: absolute;
-      inset: 0;
-      background: {vignette_bg};
+    }
+    .scrim {
+      position: absolute; inset: 0;
+      background: linear-gradient(to bottom, rgba(16,11,7,0.76) 0%, rgba(16,11,7,0.24) 48%, rgba(16,11,7,0.52) 100%);
       pointer-events: none;
-    }}
-    .top-title {{
-      position: absolute;
-      top: 120px;
-      left: 110px;
-      right: 110px;
-      text-align: center;
-      font-size: 36px;
-      font-weight: 400;
-      letter-spacing: 0.5px;
-      color: {accent_col};
-    }}
-    .content-box {{
-      position: absolute;
-      left: 110px;
-      right: 110px;
-      top: 180px;
-      bottom: 240px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      text-align: center;
-      overflow: hidden;
-    }}
-    .title-main {{
-      font-size: 124px;
-      font-weight: 700;
-      line-height: 1.18;
-      color: {text_col};
-      text-shadow: {shadow_css};
-    }}
-    .subtitle {{
-      margin-top: 22px;
-      font-size: 42px;
-      font-weight: 400;
-      color: {accent_col};
-    }}
-    .rule {{
-      width: 96px;
-      height: 2px;
-      background: {accent_col};
-      margin: 32px auto 24px auto;
-    }}
-    .avatar {{
-      width: 96px;
-      height: 96px;
-      border-radius: 50%;
-      border: 2.5px solid {accent_col};
-      object-fit: cover;
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
-      margin-bottom: 12px;
-    }}
-    .author {{
-      font-size: 38px;
-      font-weight: 400;
-      color: {accent_col};
-    }}
-    .story-text {{
-      font-size: 56px;
-      font-weight: 400;
-      line-height: 1.62;
-      color: {text_col};
-      text-shadow: {shadow_css};
+    }
+    .content-box {
+      position: absolute; left: 100px; right: 100px; top: 230px; bottom: 260px;
+      display: flex; flex-direction: column; justify-content: flex-start;
+      align-items: center; text-align: center; overflow: hidden;
+    }
+    .story-text {
+      font-size: 44px; font-weight: 400; line-height: 1.62;
+      color: #fbf7f0;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.78);
       white-space: pre-line;
-    }}
-    .end-heading {{
-      font-size: 88px;
-      font-weight: 700;
-      line-height: 1.2;
-      color: {accent_col};
-    }}
-    .end-sub {{
-      margin-top: 30px;
-      font-size: 46px;
-      font-weight: 400;
-      line-height: 1.5;
-      color: {text_col};
-    }}
-    .end-handle {{
-      margin-top: 40px;
-      font-size: 54px;
-      font-weight: 700;
-      color: {accent_col};
-    }}
-    .handle {{
-      position: absolute;
-      bottom: 96px;
-      left: 0;
-      right: 0;
-      text-align: center;
-      font-size: 30px;
-      font-weight: 400;
-      color: {muted_col};
-    }}
+    }
+    .handle {
+      position: absolute; bottom: 120px; left: 0; right: 0;
+      text-align: center; font-size: 26px;
+      color: rgba(251, 247, 240, 0.52);
+    }
     """
 
 
-def _wrap_html(css: str, body_inner: str, bg_photo: Path | None = None, transparent_bg: bool = False) -> str:
+def _wrap_html(
+    css: str,
+    body_inner: str,
+    style: str,
+    bg_photo: Path | None = None,
+    transparent_bg: bool = False,
+) -> str:
     photo_tag = (
         f"<img class='bg-photo' src='{bg_photo.as_uri()}' alt=''/>"
         if (not transparent_bg and bg_photo and bg_photo.exists())
         else ""
     )
+    letterbox = (
+        "<div class='bar-top'></div><div class='bar-bottom'></div>"
+        if (style == "cinema_letterbox" and not transparent_bg)
+        else ""
+    )
+    sig = "- @og_viraatgupta" if style in ("left_red_bar", "editorial_left") else "@og_viraatgupta"
     return (
         "<!DOCTYPE html><html lang='hi'><head><meta charset='utf-8'>"
         f"<style>{css}</style></head><body>"
         f"{photo_tag}"
-        "<div class='vignette'></div>"
+        f"{letterbox}"
+        "<div class='scrim'></div>"
         f"{body_inner}"
-        "<div class='handle'>@og_viraatgupta</div>"
+        f"<div class='handle'>{sig}</div>"
         "</body></html>"
     )
 
@@ -338,7 +392,6 @@ def _build_cards_spec(item: dict[str, Any]) -> list[dict[str, Any]]:
 
     specs: list[dict[str, Any]] = []
 
-    # Card 0: Title card (ONLY for serial stories/novels; standalone poems skip title card)
     if is_serial:
         clean_sub = _clean_subtitle(subtitle)
         sub_html = f"<div class='subtitle'>{html.escape(clean_sub)}</div>" if clean_sub else ""
@@ -356,11 +409,10 @@ def _build_cards_spec(item: dict[str, Any]) -> list[dict[str, Any]]:
             "duration": 3.5,
         })
 
-    # Story / Poem cards
     total_cards = len(cards_text)
     for idx, card_text in enumerate(cards_text):
         is_last_content = idx == total_cards - 1
-        show_credit = is_last_content and (not is_serial or is_final)
+        show_credit = is_serial and is_last_content and is_final
         credit_html = _author_block_html() if show_credit else ""
         top_title_html = f"<div class='top-title'>{html.escape(title)}</div>" if is_serial else ""
         body_html = (
@@ -372,7 +424,7 @@ def _build_cards_spec(item: dict[str, Any]) -> list[dict[str, Any]]:
         )
         words = len(card_text.split())
         if not is_serial and total_cards == 1:
-            duration = round(max(11.0, min(20.0, words / 3.2 + 3.5)), 2)
+            duration = round(max(12.0, min(20.0, words / 3.0 + 4.0)), 2)
         else:
             duration = round(max(5.5, min(8.5, words / 5.5 + 1.8)), 2)
         specs.append({
@@ -382,34 +434,35 @@ def _build_cards_spec(item: dict[str, Any]) -> list[dict[str, Any]]:
             "duration": duration,
         })
 
-    # End card
-    if is_serial and not is_final:
-        end_html = (
-            f"<div class='top-title'>{html.escape(title)}</div>"
-            "<div class='content-box' id='box'>"
-            "<div class='end-heading'>क्रमशः...</div>"
-            "<div class='end-sub'>अगला भाग कल।<br>आगे की कहानी के लिए फ़ॉलो कीजिए</div>"
-            "<div class='end-handle'>@kathaaghar</div>"
-            "<div class='rule'></div>"
-            "<div class='author'>विराट गुप्ता</div>"
-            "</div>"
-        )
-    else:
-        end_html = (
-            "<div class='content-box' id='box'>"
-            "<div class='end-heading'>कल फिर मिलेंगे</div>"
-            "<div class='end-sub'>एक नई रचना के साथ।<br>ऐसी और रचनाओं के लिए फ़ॉलो कीजिए</div>"
-            "<div class='end-handle'>@kathaaghar</div>"
-            "<div class='rule'></div>"
-            "<div class='author'>कथाघर</div>"
-            "</div>"
-        )
-    specs.append({
-        "kind": "end",
-        "html": end_html,
-        "expected_text": "@kathaaghar",
-        "duration": 4.5,
-    })
+    # End card ONLY for serial stories/novels; standalone poems end cleanly on the photo/video itself
+    if is_serial:
+        if not is_final:
+            end_html = (
+                f"<div class='top-title'>{html.escape(title)}</div>"
+                "<div class='content-box' id='box'>"
+                "<div class='end-heading'>क्रमशः...</div>"
+                "<div class='end-sub'>अगला भाग कल।<br>आगे की कहानी के लिए फ़ॉलो कीजिए</div>"
+                "<div class='end-handle'>@og_viraatgupta</div>"
+                "<div class='rule'></div>"
+                "<div class='author'>विराट गुप्ता</div>"
+                "</div>"
+            )
+        else:
+            end_html = (
+                "<div class='content-box' id='box'>"
+                "<div class='end-heading'>कल फिर मिलेंगे</div>"
+                "<div class='end-sub'>एक नई रचना के साथ।<br>ऐसी और रचनाओं के लिए फ़ॉलो कीजिए</div>"
+                "<div class='end-handle'>@og_viraatgupta</div>"
+                "<div class='rule'></div>"
+                "<div class='author'>विराट गुप्ता</div>"
+                "</div>"
+            )
+        specs.append({
+            "kind": "end",
+            "html": end_html,
+            "expected_text": "@og_viraatgupta",
+            "duration": 4.2,
+        })
     return specs
 
 
@@ -441,9 +494,9 @@ def render_item(
     seed = item.get("id", item.get("title", "reel"))
     bg_video, bg_photo = _pick_bg_media(seed)
     transparent_bg = bg_video is not None
+    style = _pick_style(item)
 
-    theme = _pick_theme(item)
-    css = _base_css(font400_uri, font700_uri, theme=theme, transparent_bg=transparent_bg)
+    css = _base_css(font400_uri, font700_uri, style=style, transparent_bg=transparent_bg)
     specs = _build_cards_spec(item)
 
     png_paths: list[Path] = []
@@ -453,29 +506,30 @@ def render_item(
         for i, spec in enumerate(specs):
             html_file = out_dir / f"card_{i:02d}.html"
             png_file = out_dir / f"card_{i:02d}.png"
-            html_file.write_text(_wrap_html(css, spec["html"], bg_photo=bg_photo, transparent_bg=transparent_bg), encoding="utf-8")
+            html_file.write_text(
+                _wrap_html(css, spec["html"], style=style, bg_photo=bg_photo, transparent_bg=transparent_bg),
+                encoding="utf-8",
+            )
             page.goto(html_file.as_uri(), wait_until="load")
             page.evaluate("() => document.fonts.ready")
 
-            # Fit title font if title overflows horizontally/vertically
             if spec["kind"] == "title":
                 page.evaluate("""() => {
                     const box = document.getElementById('box');
                     const el = document.getElementById('main-title');
-                    let fs = 130;
-                    while (fs > 76 && (box.scrollHeight > box.clientHeight || el.scrollWidth > box.clientWidth)) {
+                    let fs = 118;
+                    while (fs > 72 && (box.scrollHeight > box.clientHeight || el.scrollWidth > box.clientWidth)) {
                         fs -= 6;
                         el.style.fontSize = fs + 'px';
                     }
                 }""")
 
-            # Fit story text safely (down to 42px for longer 15-line poems)
             if spec["kind"] == "content":
                 overflow = page.evaluate("""() => {
                     const box = document.getElementById('box');
                     const el = document.getElementById('story');
-                    let fs = 56;
-                    while (fs > 42 && box.scrollHeight > box.clientHeight) {
+                    let fs = parseInt(getComputedStyle(el).fontSize, 10) || 44;
+                    while (fs > 32 && box.scrollHeight > box.clientHeight) {
                         fs -= 2;
                         el.style.fontSize = fs + 'px';
                     }
@@ -483,7 +537,7 @@ def render_item(
                 }""")
                 if overflow["scrollHeight"] > overflow["clientHeight"]:
                     raise ValueError(
-                        f"Card {i} overflows even at 42px ({overflow}). Shorten card text."
+                        f"Card {i} overflows even at 32px ({overflow}). Shorten card text."
                     )
 
                 dom_text = page.locator("#story").inner_text()
@@ -492,7 +546,6 @@ def render_item(
                         f"Card {i} DOM text mismatch:\nEXPECTED:\n{spec['expected_text']}\nGOT:\n{dom_text}"
                     )
 
-            # Verify general box fit and required brand markers
             box_ok = page.evaluate("""() => {
                 const box = document.getElementById('box');
                 return { sh: box.scrollHeight, ch: box.clientHeight, body: document.body.innerText };
@@ -506,20 +559,26 @@ def render_item(
             png_paths.append(png_file)
         browser.close()
 
-    # Build contact sheet for visual QA
     contact_sheet = output_mp4.with_suffix(".contact.png")
     _build_contact_sheet(png_paths, contact_sheet)
 
-    # Assemble MP4 with ffmpeg xfade (0.5s fade between cards)
     durations = [s["duration"] for s in specs]
-    _assemble_video(png_paths, durations, output_mp4, slot=slot, voice_path=voice_path, bg_video=bg_video)
+    _assemble_video(
+        png_paths,
+        durations,
+        output_mp4,
+        slot=slot,
+        voice_path=voice_path,
+        bg_video=bg_video,
+        style=style,
+    )
 
-    # ffprobe verification
     probe = _ffprobe_check(output_mp4)
     return {
         "mp4_path": str(output_mp4),
         "contact_sheet": str(contact_sheet),
         "cards_count": len(png_paths),
+        "style": style,
         "probe": probe,
     }
 
@@ -528,9 +587,12 @@ def _build_contact_sheet(pngs: list[Path], out_png: Path) -> None:
     cmd = ["ffmpeg", "-y"]
     for p in pngs:
         cmd += ["-i", str(p)]
-    inputs = "".join(f"[{i}:v]scale=270:480[v{i}];" for i in range(len(pngs)))
-    hstack = "".join(f"[v{i}]" for i in range(len(pngs))) + f"hstack=inputs={len(pngs)}[out]"
-    cmd += ["-filter_complex", inputs + hstack, "-map", "[out]", str(out_png)]
+    if len(pngs) == 1:
+        cmd += ["-vf", "scale=540:960", str(out_png)]
+    else:
+        inputs = "".join(f"[{i}:v]scale=270:480[v{i}];" for i in range(len(pngs)))
+        hstack = "".join(f"[v{i}]" for i in range(len(pngs))) + f"hstack=inputs={len(pngs)}[out]"
+        cmd += ["-filter_complex", inputs + hstack, "-map", "[out]", str(out_png)]
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -541,12 +603,12 @@ def _assemble_video(
     slot: str = "afternoon",
     voice_path: Path | None = None,
     bg_video: Path | None = None,
+    style: str = "upper_centered",
 ) -> None:
     fade = 0.5
     n = len(pngs)
     total_dur = sum(durations) - fade * max(0, n - 1)
     if total_dur > 43.0 and n > 2:
-        # Proportionally scale content cards so total stays <= 43.0s (safe for IG/FB/YT 45s cap)
         fixed = durations[0] + durations[-1] - fade * (n - 1)
         avail = max(10.0, 43.0 - fixed)
         content_sum = max(1.0, sum(durations[1:-1]))
@@ -589,17 +651,22 @@ def _assemble_video(
 
     if has_bg_video:
         bg_idx = n + (2 if has_voice else 1)
-        fc_parts.append(
-            f"[{bg_idx}:v]scale=1080:1920:force_original_aspect_ratio=increase,"
-            f"crop=1080:1920,fps=30,eq=brightness=-0.35:saturation=0.85,gblur=sigma=2.5[bgv]"
-        )
+        if style == "cinema_letterbox":
+            fc_parts.append(
+                f"[{bg_idx}:v]scale=1080:1200:force_original_aspect_ratio=increase,"
+                f"crop=1080:1200,pad=1080:1920:0:360:black,fps=30,eq=brightness=-0.18:saturation=0.80[bgv]"
+            )
+        else:
+            fc_parts.append(
+                f"[{bg_idx}:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+                f"crop=1080:1920,fps=30,eq=brightness=-0.16:saturation=0.85[bgv]"
+            )
         fc_parts.append(f"[bgv]{v_map}overlay=0:0:shortest=1,format=yuv420p[vfinal]")
         v_map = "[vfinal]"
     else:
-        # Subtle smooth cinematic drift on photo-based reels so slides feel alive
         fc_parts.append(
             f"{v_map}scale=1134:2016:flags=lanczos,"
-            f"crop=1080:1920:x='(iw-1080)/2 + 18*sin(t/3.5)':y='(ih-1920)/2 + 12*cos(t/4.5)'[vmove]"
+            f"crop=1080:1920:x='(iw-1080)/2 + 16*sin(t/3.5)':y='(ih-1920)/2 + 10*cos(t/4.5)'[vmove]"
         )
         v_map = "[vmove]"
 
@@ -612,7 +679,6 @@ def _assemble_video(
             f"[{audio_idx}:a]atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS,"
             f"afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.2f}:d=2.2,volume={bgm_vol}[bgm]"
         )
-        # Warm studio voice chain: de-rumble + compression + poetic hall reverb + 0.6s intro delay
         fc_parts.append(
             f"[{voice_idx}:a]highpass=f=85,"
             f"acompressor=threshold=-18dB:ratio=3:attack=10:release=120,"
