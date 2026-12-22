@@ -76,8 +76,90 @@ def _clean_subtitle(subtitle: str) -> str:
     return s
 
 
-def _base_css(font400_uri: str, font700_uri: str, transparent_bg: bool = False) -> str:
-    body_bg = "background: transparent;" if transparent_bg else "background: radial-gradient(circle at 50% 42%, #2c241e 0%, #181310 52%, #0c0a08 100%);"
+def _pick_theme(item: dict[str, Any]) -> dict[str, str]:
+    """Select visual palette & mood dynamically based on topic (theme_tag / type / is_serial)."""
+    tag = item.get("theme_tag", "")
+    is_serial = bool(item.get("is_serial", False))
+    itype = item.get("type", "")
+
+    if is_serial or itype in ("upanyaas_chapter", "laghukatha", "story_part"):
+        # Theme 5: Warm Vintage Book Parchment for stories & novel chapters
+        return {
+            "name": "story_parchment",
+            "bg": "radial-gradient(circle at 50% 35%, #f7f1e6 0%, #ede3d2 65%, #e2d4be 100%)",
+            "text": "#1f1a17",
+            "accent": "#9e2a2b",
+            "muted": "rgba(31, 26, 23, 0.55)",
+            "vignette": "radial-gradient(ellipse at center, rgba(247,241,230,0) 55%, rgba(160,138,108,0.28) 100%)",
+            "shadow": "none",
+            "photo_opacity": "0.10",
+            "align": "center",
+        }
+    if any(k in tag for k in ("चाँद", "प्रेम", "यादें", "जुदाई", "इंतज़ार", "सितारे")):
+        # Theme 1: Midnight Indigo & Silver-Champagne
+        return {
+            "name": "love_moon",
+            "bg": "radial-gradient(circle at 50% 38%, #1a243b 0%, #0e1422 55%, #060910 100%)",
+            "text": "#f4f6fb",
+            "accent": "#d8c7a3",
+            "muted": "rgba(216, 199, 163, 0.60)",
+            "vignette": "radial-gradient(ellipse at center, rgba(10,14,24,0.28) 25%, rgba(4,6,12,0.84) 100%)",
+            "shadow": "0 3px 18px rgba(0, 0, 0, 0.75)",
+            "photo_opacity": "0.24",
+            "align": "center",
+        }
+    if any(k in tag for k in ("बारिश", "मिट्टी", "प्रकृति", "गाँव", "चाय", "माँ")):
+        # Theme 2: Monsoon Forest Teal & Warm Amber
+        return {
+            "name": "rain_nature",
+            "bg": "radial-gradient(circle at 50% 40%, #152b26 0%, #0c1a17 55%, #050c0a 100%)",
+            "text": "#f3f5f0",
+            "accent": "#e0a96d",
+            "muted": "rgba(224, 169, 109, 0.62)",
+            "vignette": "radial-gradient(ellipse at center, rgba(8,18,15,0.28) 25%, rgba(3,8,6,0.85) 100%)",
+            "shadow": "0 3px 18px rgba(0, 0, 0, 0.75)",
+            "photo_opacity": "0.24",
+            "align": "center",
+        }
+    if any(k in tag for k in ("हिम्मत", "सपने", "संघर्ष", "ताक़त", "उम्मीद", "बदलाव")):
+        # Theme 4: Dawn Espresso-Crimson & Coral Gold
+        return {
+            "name": "strength_dawn",
+            "bg": "radial-gradient(circle at 50% 40%, #301715 0%, #1a0c0b 55%, #0b0505 100%)",
+            "text": "#faf4ef",
+            "accent": "#e39774",
+            "muted": "rgba(227, 151, 116, 0.62)",
+            "vignette": "radial-gradient(ellipse at center, rgba(20,10,9,0.28) 25%, rgba(8,4,4,0.85) 100%)",
+            "shadow": "0 3px 18px rgba(0, 0, 0, 0.75)",
+            "photo_opacity": "0.24",
+            "align": "center",
+        }
+    # Theme 3 (Default): Mumbai Night Charcoal & Warm Gold
+    return {
+        "name": "city_night",
+        "bg": "radial-gradient(circle at 50% 42%, #2c241e 0%, #181310 52%, #0c0a08 100%)",
+        "text": "#f5f0e8",
+        "accent": "#c9a87c",
+        "muted": "rgba(229, 221, 210, 0.55)",
+        "vignette": "radial-gradient(ellipse at center, rgba(12,10,8,0.35) 25%, rgba(8,6,5,0.82) 100%)",
+        "shadow": "0 3px 16px rgba(0, 0, 0, 0.7)",
+        "photo_opacity": "0.24",
+        "align": "center",
+    }
+
+
+def _base_css(
+    font400_uri: str,
+    font700_uri: str,
+    theme: dict[str, str],
+    transparent_bg: bool = False,
+) -> str:
+    body_bg = "background: transparent;" if transparent_bg else f"background: {theme['bg']};"
+    text_col = "#f5f0e8" if transparent_bg else theme["text"]
+    accent_col = "#c9a87c" if transparent_bg else theme["accent"]
+    muted_col = "rgba(229, 221, 210, 0.65)" if transparent_bg else theme["muted"]
+    vignette_bg = "radial-gradient(ellipse at center, rgba(12,10,8,0.30) 25%, rgba(8,6,5,0.78) 100%)" if transparent_bg else theme["vignette"]
+    shadow_css = "0 3px 18px rgba(0, 0, 0, 0.8)" if transparent_bg else theme["shadow"]
     return f"""
     @font-face {{
       font-family: 'Eczar';
@@ -96,7 +178,7 @@ def _base_css(font400_uri: str, font700_uri: str, transparent_bg: bool = False) 
       width: 1080px;
       height: 1920px;
       {body_bg}
-      color: #f5f0e8;
+      color: {text_col};
       font-family: 'Eczar', 'Noto Sans Devanagari', sans-serif;
       overflow: hidden;
       position: relative;
@@ -107,7 +189,7 @@ def _base_css(font400_uri: str, font700_uri: str, transparent_bg: bool = False) 
       width: 1080px;
       height: 1920px;
       object-fit: cover;
-      opacity: 0.24;
+      opacity: {theme['photo_opacity']};
       filter: blur(8px) saturate(0.85);
       transform: scale(1.06);
       pointer-events: none;
@@ -115,7 +197,7 @@ def _base_css(font400_uri: str, font700_uri: str, transparent_bg: bool = False) 
     .vignette {{
       position: absolute;
       inset: 0;
-      background: radial-gradient(ellipse at center, rgba(12,10,8,0.35) 25%, rgba(8,6,5,0.82) 100%);
+      background: {vignette_bg};
       pointer-events: none;
     }}
     .top-title {{
@@ -127,7 +209,7 @@ def _base_css(font400_uri: str, font700_uri: str, transparent_bg: bool = False) 
       font-size: 36px;
       font-weight: 400;
       letter-spacing: 0.5px;
-      color: rgba(201, 168, 124, 0.85);
+      color: {accent_col};
     }}
     .content-box {{
       position: absolute;
@@ -146,61 +228,61 @@ def _base_css(font400_uri: str, font700_uri: str, transparent_bg: bool = False) 
       font-size: 124px;
       font-weight: 700;
       line-height: 1.18;
-      color: #f5f0e8;
-      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
+      color: {text_col};
+      text-shadow: {shadow_css};
     }}
     .subtitle {{
       margin-top: 22px;
       font-size: 42px;
       font-weight: 400;
-      color: #c9a87c;
+      color: {accent_col};
     }}
     .rule {{
       width: 96px;
       height: 2px;
-      background: #c9a87c;
+      background: {accent_col};
       margin: 32px auto 24px auto;
     }}
     .avatar {{
       width: 96px;
       height: 96px;
       border-radius: 50%;
-      border: 2.5px solid #c9a87c;
+      border: 2.5px solid {accent_col};
       object-fit: cover;
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
       margin-bottom: 12px;
     }}
     .author {{
       font-size: 38px;
       font-weight: 400;
-      color: #c9a87c;
+      color: {accent_col};
     }}
     .story-text {{
       font-size: 56px;
       font-weight: 400;
       line-height: 1.62;
-      color: #f5f0e8;
-      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.7);
+      color: {text_col};
+      text-shadow: {shadow_css};
       white-space: pre-line;
     }}
     .end-heading {{
       font-size: 88px;
       font-weight: 700;
       line-height: 1.2;
-      color: #c9a87c;
+      color: {accent_col};
     }}
     .end-sub {{
       margin-top: 30px;
       font-size: 46px;
       font-weight: 400;
       line-height: 1.5;
-      color: #f5f0e8;
+      color: {text_col};
     }}
     .end-handle {{
       margin-top: 40px;
       font-size: 54px;
       font-weight: 700;
-      color: #c9a87c;
+      color: {accent_col};
     }}
     .handle {{
       position: absolute;
@@ -210,7 +292,7 @@ def _base_css(font400_uri: str, font700_uri: str, transparent_bg: bool = False) 
       text-align: center;
       font-size: 30px;
       font-weight: 400;
-      color: rgba(229, 221, 210, 0.52);
+      color: {muted_col};
     }}
     """
 
@@ -256,22 +338,23 @@ def _build_cards_spec(item: dict[str, Any]) -> list[dict[str, Any]]:
 
     specs: list[dict[str, Any]] = []
 
-    # Card 0: Title card (hide generic labels like 'एक नज़्म', 'एक क्षणिका')
-    clean_sub = _clean_subtitle(subtitle)
-    sub_html = f"<div class='subtitle'>{html.escape(clean_sub)}</div>" if clean_sub else ""
-    title_html = (
-        "<div class='content-box' id='box'>"
-        f"<div class='title-main' id='main-title'>{html.escape(title)}</div>"
-        f"{sub_html}"
-        f"{_author_block_html()}"
-        "</div>"
-    )
-    specs.append({
-        "kind": "title",
-        "html": title_html,
-        "expected_text": title,
-        "duration": 3.5,
-    })
+    # Card 0: Title card (ONLY for serial stories/novels; standalone poems skip title card)
+    if is_serial:
+        clean_sub = _clean_subtitle(subtitle)
+        sub_html = f"<div class='subtitle'>{html.escape(clean_sub)}</div>" if clean_sub else ""
+        title_html = (
+            "<div class='content-box' id='box'>"
+            f"<div class='title-main' id='main-title'>{html.escape(title)}</div>"
+            f"{sub_html}"
+            f"{_author_block_html()}"
+            "</div>"
+        )
+        specs.append({
+            "kind": "title",
+            "html": title_html,
+            "expected_text": title,
+            "duration": 3.5,
+        })
 
     # Story / Poem cards
     total_cards = len(cards_text)
@@ -279,15 +362,19 @@ def _build_cards_spec(item: dict[str, Any]) -> list[dict[str, Any]]:
         is_last_content = idx == total_cards - 1
         show_credit = is_last_content and (not is_serial or is_final)
         credit_html = _author_block_html() if show_credit else ""
+        top_title_html = f"<div class='top-title'>{html.escape(title)}</div>" if is_serial else ""
         body_html = (
-            f"<div class='top-title'>{html.escape(title)}</div>"
+            f"{top_title_html}"
             "<div class='content-box' id='box'>"
             f"<div class='story-text' id='story'>{_format_paragraphs_html(card_text)}</div>"
             f"{credit_html}"
             "</div>"
         )
         words = len(card_text.split())
-        duration = round(max(5.5, min(8.5, words / 5.5 + 1.8)), 2)
+        if not is_serial and total_cards == 1:
+            duration = round(max(11.0, min(20.0, words / 3.2 + 3.5)), 2)
+        else:
+            duration = round(max(5.5, min(8.5, words / 5.5 + 1.8)), 2)
         specs.append({
             "kind": "content",
             "html": body_html,
@@ -355,7 +442,8 @@ def render_item(
     bg_video, bg_photo = _pick_bg_media(seed)
     transparent_bg = bg_video is not None
 
-    css = _base_css(font400_uri, font700_uri, transparent_bg=transparent_bg)
+    theme = _pick_theme(item)
+    css = _base_css(font400_uri, font700_uri, theme=theme, transparent_bg=transparent_bg)
     specs = _build_cards_spec(item)
 
     png_paths: list[Path] = []
@@ -507,6 +595,13 @@ def _assemble_video(
         )
         fc_parts.append(f"[bgv]{v_map}overlay=0:0:shortest=1,format=yuv420p[vfinal]")
         v_map = "[vfinal]"
+    else:
+        # Subtle smooth cinematic drift on photo-based reels so slides feel alive
+        fc_parts.append(
+            f"{v_map}scale=1134:2016:flags=lanczos,"
+            f"crop=1080:1920:x='(iw-1080)/2 + 18*sin(t/3.5)':y='(ih-1920)/2 + 12*cos(t/4.5)'[vmove]"
+        )
+        v_map = "[vmove]"
 
     audio_idx = n
     fade_out_start = max(0.0, total_dur - 2.2)
