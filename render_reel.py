@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -479,6 +480,79 @@ def _launch_chromium(pw):
     return pw.chromium.launch(headless=True, args=args)
 
 
+def _map_mood_v3(item: dict[str, Any]) -> str:
+    tag = item.get("theme_tag", "")
+    if any(k in tag for k in ("हिम्मत", "सपने", "संघर्ष", "ताक़त", "उम्मीद", "बदलाव")):
+        return "hausla"
+    if any(k in tag for k in ("शहर", "बारिश", "मिट्टी", "प्रकृति", "गाँव", "चाय", "माँ", "प्रेम", "ज़िंदगी", "रंग", "परिवार")):
+        return "shehar"
+    return "dard"
+
+
+def _build_v3_pairs_and_keys(text: str) -> tuple[list[list[str]], list[str]]:
+    lines = [ln.strip() for ln in text.strip().splitlines() if ln.strip()]
+    pairs: list[list[str]] = []
+    for i in range(0, len(lines), 2):
+        pairs.append(lines[i : i + 2])
+    if len(pairs) > 4:
+        # Merge into max 4 couplets so pacing stays crisp inside ~22s
+        grouped: list[list[str]] = []
+        chunk = max(2, math.ceil(len(lines) / 4))
+        for i in range(0, len(lines), chunk):
+            grouped.append(lines[i : i + chunk])
+        pairs = grouped[:4]
+    # Pick 2-4 evocative keywords (longest non-trivial Hindi words) for warm highlight
+    stop = {"नहीं", "कहीं", "कभी", "तुमने", "मेरे", "मेरा", "हमने", "उनकी", "उसकी", "इसके", "लिए", "जैसे", "शायद", "बिल्कुल"}
+    words = [w.strip(",।?!.'\"‘’“”–-") for w in text.split()]
+    candidates = [w for w in dict.fromkeys(words) if len(w) >= 4 and w not in stop]
+    return pairs, candidates[:4]
+
+
+def _render_standalone_v3(
+    item: dict[str, Any], out_dir: Path, output_mp4: Path, clip_path: Path
+) -> dict[str, Any]:
+    """Render standalone poem using Viraat's approved v3 template (reel_template_v3.py)."""
+    from reel_template_v3 import render as render_v3
+
+    text = "\n".join(c.strip() for c in item.get("cards", []) if c.strip())
+    pairs, keys = _build_v3_pairs_and_keys(text)
+    mood = _map_mood_v3(item)
+    dur = round(max(15.0, min(24.0, len(pairs) * 4.5 + 3.0)), 1)
+    spec = {
+        "name": output_mp4.stem,
+        "mood": mood,
+        "clip": str(clip_path),
+        "pairs": pairs,
+        "key": keys,
+        "handle": "@og_viraatgupta",
+        "duration": dur,
+    }
+    output_mp4.parent.mkdir(parents=True, exist_ok=True)
+    render_v3(spec, str(output_mp4.parent), str(out_dir), out_mp4_override=str(output_mp4))
+
+    # Extract 3 frames (1s, mid, end-1s) as contact sheet for QA
+    contact_sheet = output_mp4.with_suffix(".contact.png")
+    mid = round(dur / 2.0, 2)
+    end_t = round(max(1.0, dur - 1.2), 2)
+    tmp_frames = []
+    for idx, ts in enumerate((1.0, mid, end_t)):
+        fp = out_dir / f"qa_{idx}.png"
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-ss", str(ts), "-i", str(output_mp4), "-vframes", "1", str(fp)],
+            check=True,
+        )
+        tmp_frames.append(fp)
+    _build_contact_sheet(tmp_frames, contact_sheet)
+    probe = _ffprobe_check(output_mp4)
+    return {
+        "mp4_path": str(output_mp4),
+        "contact_sheet": str(contact_sheet),
+        "cards_count": len(pairs),
+        "style": f"v3_{mood}",
+        "probe": probe,
+    }
+
+
 def render_item(
     item: dict[str, Any],
     out_dir: Path,
@@ -487,9 +561,16 @@ def render_item(
     voice_path: Path | None = None,
 ) -> dict[str, Any]:
     """Render card PNGs, self-check text/overflow, assemble MP4, and validate with ffprobe."""
-    from playwright.sync_api import sync_playwright
-
     out_dir.mkdir(parents=True, exist_ok=True)
+    is_serial = bool(item.get("is_serial", False))
+    if not is_serial and BG_VIDEOS_DIR.exists():
+        vids = sorted(p for p in BG_VIDEOS_DIR.iterdir() if p.is_file() and p.suffix.lower() in (".mp4", ".mov", ".m4v"))
+        if vids:
+            seed = item.get("id", item.get("title", "reel"))
+            idx = int(hashlib.md5(seed.encode("utf-8")).hexdigest(), 16) % len(vids)
+            return _render_standalone_v3(item, out_dir, output_mp4, vids[idx])
+
+    from playwright.sync_api import sync_playwright
     font400_uri, font700_uri = _find_fonts()
     seed = item.get("id", item.get("title", "reel"))
     bg_video, bg_photo = _pick_bg_media(seed)
