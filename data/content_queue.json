@@ -518,7 +518,9 @@
     "question_ig": "शहर और गाँव में से आप किसे चुनते और क्यों? 🏙️",
     "question_fb": "शहरी ज़िंदगी की सबसे बड़ी क़ीमत जो आपने चुकाई?",
     "theme_tag": "#शहर #ज़िंदगी",
-    "status": "pending"
+    "status": "posted",
+    "posted_date": "2026-12-25",
+    "video_url": "https://github.com/ogviraat/Katha-ghar-automation/releases/download/reel-2026-12-25-afternoon-shahar/2026-12-25_afternoon_shahar_kathaaghar.mp4"
   },
   {
     "id": "p027_aansu",
