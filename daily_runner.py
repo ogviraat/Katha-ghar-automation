@@ -60,9 +60,20 @@ def pick_next_item(queue: list[dict[str, Any]], slot: str) -> dict[str, Any] | N
     return None
 
 
+def _clean_caption_subtitle(subtitle: str) -> str:
+    s = subtitle.strip()
+    hidden = {"एक नज़्म", "एक क्षणिका", "एक कविता", "एक शेर", "नज़्म", "क्षणिका", "कविता", "एक लघुकथा"}
+    if s in hidden:
+        return ""
+    for prefix in ("एक लघुकथा — ", "एक लघुकथा - ", "उपन्यास — ", "उपन्यास - "):
+        if s.startswith(prefix):
+            s = s[len(prefix):].strip()
+    return s
+
+
 def build_captions(item: dict[str, Any]) -> dict[str, Any]:
     title = item["title"].strip()
-    subtitle = item["subtitle"].strip()
+    subtitle = _clean_caption_subtitle(item["subtitle"])
     teaser = item["teaser"].strip()
     question_ig = item["question_ig"].strip()
     question_fb = item["question_fb"].strip()
@@ -71,7 +82,7 @@ def build_captions(item: dict[str, Any]) -> dict[str, Any]:
     is_final = bool(item.get("is_final", True))
     part = item.get("part")
 
-    header = f"{title} | {subtitle}"
+    header = f"{title} | {subtitle}" if subtitle else title
     serial_cta = (
         "\n\nअगला भाग कल, Instagram पर @kathaaghar फ़ॉलो कीजिए और YouTube पर सब्सक्राइब कीजिए।"
         if (is_serial and not is_final)
@@ -79,8 +90,8 @@ def build_captions(item: dict[str, Any]) -> dict[str, Any]:
     )
 
     hashtags = (
-        f"#कथाघर #KathaGhar #HindiKavita #HindiStory #हिंदी_कहानी "
-        f"#HindiLiterature #ShortStory #ViraatGupta {theme_tag}"
+        f"#कथाघर #KathaGhar #HindiLiterature #HindiStory #हिंदी_साहित्य "
+        f"#ViraatGupta {theme_tag}"
     )
 
     ig_caption = (
@@ -104,8 +115,10 @@ def build_captions(item: dict[str, Any]) -> dict[str, Any]:
 
     if is_serial and part:
         yt_title = f"{title} भाग {part} | Hindi Story | Viraat Gupta"
-    else:
+    elif subtitle:
         yt_title = f"{title} | {subtitle} | Viraat Gupta"
+    else:
+        yt_title = f"{title} | Viraat Gupta"
     yt_title = yt_title[:89]
 
     yt_description = (
