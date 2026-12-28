@@ -2,8 +2,7 @@ name: Katha Ghar Daily Reel
 
 on:
   schedule:
-    # Slot 1: MORNING   → 6:00 AM IST = 00:30 UTC
-    - cron: '30 0 * * *'
+    # Limited to 2 posts/day (afternoon + evening)
     # Slot 2: AFTERNOON → 12:00 PM IST = 06:30 UTC
     - cron: '30 6 * * *'
     # Slot 3: EVENING   → 8:47 PM IST = 15:17 UTC

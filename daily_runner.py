@@ -28,6 +28,8 @@ LOG_PATH = ROOT / "logs" / "posted_log.md"
 REELS_DIR = ROOT / "reels"
 IST = timezone(timedelta(hours=5, minutes=30))
 
+MAX_POSTS_PER_DAY = 2
+
 # Slot → allowed content types
 SLOT_TYPES: dict[str, list[str]] = {
     "morning":   ["upanyaas_chapter"],
@@ -49,6 +51,17 @@ def already_posted_today_slot(date_str: str, slot: str) -> bool:
         if marker in line:
             return True
     return False
+
+
+def count_posted_today(date_str: str) -> int:
+    """Return total number of posts already logged today (IST)."""
+    if not LOG_PATH.exists():
+        return 0
+    prefix = f"| {date_str} |"
+    return sum(
+        1 for line in LOG_PATH.read_text(encoding="utf-8").splitlines()
+        if line.startswith(prefix)
+    )
 
 
 def pick_next_item(queue: list[dict[str, Any]], slot: str) -> dict[str, Any] | None:
@@ -196,6 +209,9 @@ def main() -> None:
     queue = json.loads(QUEUE_PATH.read_text(encoding="utf-8"))
 
     if args.render_only:
+        if not args.force and count_posted_today(date_str) >= MAX_POSTS_PER_DAY:
+            print(json.dumps({"rendered": False, "reason": f"daily_limit_{MAX_POSTS_PER_DAY}_reached_{date_str}"}))
+            return
         if not args.force and already_posted_today_slot(date_str, slot):
             print(json.dumps({"rendered": False, "reason": f"already_posted_{date_str}_{slot}"}))
             return
