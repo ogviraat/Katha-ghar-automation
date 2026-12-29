@@ -566,8 +566,13 @@ def render_item(
     if not is_serial and BG_VIDEOS_DIR.exists():
         vids = sorted(p for p in BG_VIDEOS_DIR.iterdir() if p.is_file() and p.suffix.lower() in (".mp4", ".mov", ".m4v"))
         if vids:
+            import re as _re
             seed = item.get("id", item.get("title", "reel"))
-            idx = int(hashlib.md5(seed.encode("utf-8")).hexdigest(), 16) % len(vids)
+            m = _re.search(r"(\d+)", seed)
+            if m:
+                idx = int(m.group(1)) % len(vids)
+            else:
+                idx = int(hashlib.md5(seed.encode("utf-8")).hexdigest(), 16) % len(vids)
             return _render_standalone_v3(item, out_dir, output_mp4, vids[idx])
 
     from playwright.sync_api import sync_playwright
